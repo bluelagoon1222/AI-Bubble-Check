@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 거품 경고등</title>
+<meta name="description" content="AI 관련주 약세가 번지는지 경고등 10개로 확인하고, 반도체지수가 35% 넘게 빠질 확률을 추정하는 페이지">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<style>
+:root{--bg:#f4f6fa;--card:#ffffff;--card2:#f7f9fc;--line:#e2e7ef;--tx:#18202e;--sub:#5d6880;--acc:#e8720c;--bd:#cfd6e2;
+--color-fg:var(--tx);--color-fg-muted:var(--sub);--color-bg:var(--bg);--color-panel:var(--card);--color-border-line:var(--line);
+--color-ok:#12865a;--color-warn:#d99a06;--color-bad:#d92d2d;
+--font-anthropic-sans:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",Pretendard,sans-serif;--font-anthropic-serif:var(--font-anthropic-sans);
+--cds-font-size-caption:14px;--cds-font-size-body:16px;--cds-font-size-heading:19px;--cds-font-size-title:28px;--cds-font-weight-medium:700;
+--cds-gap-xs:4px;--cds-gap-sm:8px;--cds-gap-md:12px;--cds-gap-lg:16px;--cds-gap-xl:28px;
+--cds-pad-xs:4px;--cds-pad-sm:8px;--cds-pad-md:12px;--cds-pad-lg:16px;--cds-pad-xl:24px;--cds-radius:12px;
+--cds-chart-grid:#e8ecf2;--cds-text-secondary:#5d6880;--cds-chart-reference:#8792a6;--cds-chart-status-critical:#d92d2d;
+--cds-surface-popover:#fff;--cds-border:#cfd6e2;--cds-shadow-popover:0 6px 18px rgba(24,32,46,.14)}
+html{color-scheme:light;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--font-anthropic-sans);font-size:16px;line-height:1.5}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.top{padding:20px 24px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px}
+.top h1{margin:2px 0 4px;font-size:30px;letter-spacing:.5px;line-height:1.15}
+.sub{color:var(--sub);font-size:15px;word-break:keep-all}
+.tags{color:var(--acc);font-size:14px;margin-top:4px;word-break:keep-all}
+.tags span{white-space:nowrap}
+#upd.is-stale{color:var(--color-bad);font-weight:700}
+main{padding:20px 24px 8px;max-width:1240px;margin:auto}
+.foot{max-width:1240px;margin:auto;padding:8px 24px 36px;color:var(--sub);font-size:13.5px;line-height:1.6;word-break:keep-all}
+.foot p{margin:0 0 4px}
+.dash-skeleton{color:transparent!important;background:linear-gradient(90deg,#e9edf3 0%,#f4f6fa 50%,#e9edf3 100%);background-size:200% 100%;animation:ck-sk 1.3s ease-in-out infinite;border-radius:4px}
+@keyframes ck-sk{0%{background-position:100% 0}100%{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.dash-skeleton{animation:none}}
+.ck { display: grid; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); word-break: keep-all; overflow-wrap: break-word; }
+.ck h1, .ck h2, .ck h3, .ck h4, .ck p, .ck ol { margin: 0; }
+.ck-head { display: grid; gap: var(--cds-gap-sm); }
+.ck-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.15; }
+.ck-lede { font-size: var(--cds-font-size-heading); line-height: 1.5; max-width: 62ch; }
+.ck-lede b { font-weight: var(--cds-font-weight-medium, 500); font-variant-numeric: tabular-nums; }
+.ck-asof, .ck-muted, .ck-small { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.5; }
+.ck-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); line-height: 1.55; max-width: 72ch; }
+.ck-sec { display: grid; gap: var(--cds-gap-md); min-width: 0; }
+.ck-sec > h2, .ck-card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium, 500); }
+.ck-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-md); align-content: start; min-width: 0; }
+.ck-card h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium, 500); }
+.ck-row2 { display: grid; gap: var(--cds-gap-lg); grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.ck-ladder { list-style: none; padding: 0; display: grid; gap: var(--cds-gap-xs); }
+.ck-rung { display: grid; grid-template-columns: 1.6rem 3.2rem minmax(0, 1fr); gap: var(--cds-gap-sm); align-items: baseline; padding: var(--cds-pad-sm) var(--cds-pad-md); border: 1px solid transparent; border-radius: var(--cds-radius); color: var(--color-fg-muted); }
+.ck-rung-n { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; }
+.ck-rung-name { font-weight: var(--cds-font-weight-medium, 500); }
+.ck-rung-cond { font-size: var(--cds-font-size-caption); line-height: 1.45; }
+.ck-rung.is-past { color: var(--color-fg); }
+.ck-rung.is-now { color: var(--color-fg); border-color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 12%, transparent); }
+.ck-rung.is-now[data-stage="1"], .ck-rung.is-now[data-stage="2"] { border-color: var(--color-warn); background: color-mix(in srgb, var(--color-warn) 14%, transparent); }
+.ck-rung.is-now[data-stage="3"], .ck-rung.is-now[data-stage="4"] { border-color: var(--color-bad); background: color-mix(in srgb, var(--color-bad) 12%, transparent); }
+.ck-haz { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cds-gap-md); }
+.ck-haz-item { display: grid; gap: 2px; align-content: start; }
+.ck-haz-h { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ck-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.ck-tier { display: grid; gap: var(--cds-gap-sm); }
+.ck-tier > h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium, 500); }
+.ck-tier > h3 span { color: var(--color-fg-muted); font-weight: 400; }
+.ck-tiles { display: grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+.ck-tile, .ck-mtile { position: relative; display: grid; gap: var(--cds-gap-xs); align-content: start; padding: var(--cds-pad-md); padding-top: calc(var(--cds-pad-md) + 4px); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); min-width: 0; overflow: hidden; }
+.ck-tile::before, .ck-mtile::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--color-border-line); }
+.ck-tile.is-firing, .ck-mtile.is-firing { border-color: color-mix(in srgb, var(--color-bad) 55%, var(--color-border-line)); }
+.ck-tile.is-firing::before, .ck-mtile.is-firing::before { background: var(--color-bad); }
+.ck-tile.is-watch::before, .ck-mtile.is-watch::before { background: var(--color-warn); }
+.ck-tile.is-quiet::before, .ck-mtile.is-quiet::before { background: var(--color-ok); }
+.ck-tile.is-pending, .ck-mtile.is-pending { border-style: dashed; background: transparent; }
+.ck-tile.is-pending::before, .ck-mtile.is-pending::before { background: transparent; }
+.ck-tile.is-error, .ck-mtile.is-error { border-style: dotted; background: transparent; }
+.ck-tile-top { display: flex; justify-content: space-between; align-items: center; gap: var(--cds-gap-sm); }
+.ck-code { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.ck-chip { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium, 500); padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--color-fg-muted) 14%, transparent); color: var(--color-fg-muted); white-space: nowrap; }
+.ck-chip.is-firing { background: var(--color-bad); color: var(--color-bg); }
+.ck-chip.is-watch { background: color-mix(in srgb, var(--color-warn) 24%, transparent); color: var(--color-fg); }
+.ck-chip.is-quiet { background: color-mix(in srgb, var(--color-ok) 16%, transparent); color: var(--color-fg); }
+.ck-tile-name { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium, 500); }
+.ck-tile-what { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.45; }
+.ck-tile-val { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.2; overflow-wrap: anywhere; }
+.ck-tile-thr { font-size: var(--cds-font-size-caption); line-height: 1.45; }
+.ck-tile-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.45; }
+.ck-tile-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-xs) var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ck-tag { border: 1px solid var(--color-border-line); border-radius: 4px; padding: 0 6px; }
+.ck-mtiles { display: grid; gap: var(--cds-gap-sm); grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
+.ck-mval { font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; }
+.ck-quad-name { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); }
+.ck-chart { position: relative; min-height: 210px; }
+.ck-chart svg { display: block; max-width: 100%; height: auto; }
+.ck-axis text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.ck-tip { position: absolute; z-index: 2; pointer-events: none; min-width: 150px; max-width: 230px; padding: var(--cds-pad-sm) var(--cds-pad-md); background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); font-size: var(--cds-font-size-caption); line-height: 1.5; }
+.ck-tip-h { font-weight: var(--cds-font-weight-medium, 500); }
+.ck-tip .ck-muted { color: var(--cds-text-secondary); }
+.ck-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ck-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.ck-key-bad { background: var(--color-bad); }
+.ck-key-warn { background: var(--color-warn); opacity: 0.6; }
+.ck-key-line { height: 2px; vertical-align: 3px; background: var(--color-bad); }
+.ck-key-ref { height: 0; border-top: 2px dashed var(--cds-chart-reference, var(--color-fg-muted)); vertical-align: 3px; }
+.ck-tablewrap { overflow-x: auto; container-type: inline-size; }
+.ck-data { min-height: 140px; }
+.ck-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+.ck-table th { text-align: left; font-weight: var(--cds-font-weight-medium, 500); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.ck-table td { padding: var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+.ck-table .ck-num { text-align: right; white-space: nowrap; }
+.ck-table th.ck-num { text-align: right; }
+.ck-bar { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--cds-gap-sm); }
+.ck-track { display: inline-flex; justify-content: flex-end; flex: none; width: 80px; height: 8px; }
+.ck-track i { display: block; height: 100%; border-radius: 2px; background: var(--cds-chart-status-critical, var(--color-bad)); min-width: 2px; }
+.ck-nowrap { white-space: nowrap; }
+@container (max-width: 520px) { .ck-track { width: 40px; } .ck-wide { display: none; } }
+.ck-chg.is-firing { color: var(--color-bad); font-weight: var(--cds-font-weight-medium, 500); }
+.ck-rules td:first-child { white-space: nowrap; font-weight: var(--cds-font-weight-medium, 500); }
+.ck-notes { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); }
+.ck-notes summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: var(--cds-font-weight-medium, 500); }
+.ck-notes-body { display: grid; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-body); color: var(--color-fg-muted); line-height: 1.6; max-width: 76ch; }
+.ck-notes-body b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium, 500); }
+
+/* 허브 사이트 모양에 맞춘 덧씌우기 */
+.ck-big, .ck-tile-val, .ck-rung-n { font-weight: 800; }
+.ck-quad-name { font-weight: 700; }
+.ck-axis text { font-size: 13px; }
+.ck-tip { font-size: 14.5px; }
+.ck-notes-body a { font-weight: 700; }
+@media (max-width: 640px) {
+  .top { padding: 16px 14px 12px; }
+  .top h1 { font-size: 25px; }
+  main { padding: 14px 14px 6px; }
+  .foot { padding: 8px 14px 30px; }
+  .ck-axis text { font-size: 11.5px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <div class="sub" id="back"><a href="https://bluelagoon1222.github.io/" target="_top">← SJ Market Desk</a></div>
+    <h1>AI 거품 경고등</h1>
+    <div class="sub">AI 관련주 약세가 번지는지 경고등 10개로 보고, 반도체지수가 35% 넘게 빠질 확률을 추정해요</div>
+    <div class="tags"><span>#AI거품</span> <span>#반도체급락</span> <span>#엔비디아</span> <span>#빅테크</span> <span>#네오클라우드</span> <span>#GPU임대료</span> <span>#하이일드</span></div>
+  </div>
+  <div class="sub" id="upd">데이터 불러오는 중…</div>
+</header>
+<main>
+<div class="ck" lang="ko">
+  <section class="ck-head" id="overview">
+    <p class="ck-lede">경고등 10개 중 <b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=sum_firing">—</b>개가 점등, <b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=sum_watch">—</b>개가 주의예요. 위험 단계는 <b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=sum_stage">—</b>단계 ‘<b class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="name" data-where="id=sum_stage">—</b>’이고, 반도체지수가 12개월 안에 35% 넘게 빠질 확률 추정치는 <b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=haz_tail">—</b>(평소 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value2" data-where="id=haz_tail">—</span>)예요.</p>
+    <p class="ck-asof">미국 장 마감 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=sum_asof">—</span> 기준 · <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=sum_asof">—</span> · 평일 아침마다 다시 계산해요.</p>
+  </section>
+
+  <div class="ck-row2">
+    <section class="ck-card" id="stage">
+      <h2>위험 단계</h2>
+      <p class="ck-sub">경고등이 몇 개 영역에서, 몇 개 켜졌는지로 정해요. 높을수록 약세가 AI 관련주 전체로 번지고 있다는 뜻이에요.</p>
+      <ol class="ck-ladder">
+        <li class="ck-rung" data-stage="0"><span class="ck-rung-n">0</span><span class="ck-rung-name">잠복</span><span class="ck-rung-cond">점등된 경고등 없음 (주의는 있을 수 있음)</span></li>
+        <li class="ck-rung" data-stage="1"><span class="ck-rung-n">1</span><span class="ck-rung-name">균열</span><span class="ck-rung-cond">한 영역에서 점등</span></li>
+        <li class="ck-rung" data-stage="2"><span class="ck-rung-n">2</span><span class="ck-rung-name">확산</span><span class="ck-rung-cond">두 영역 이상에서 3개 이상 점등</span></li>
+        <li class="ck-rung" data-stage="3"><span class="ck-rung-n">3</span><span class="ck-rung-name">전이</span><span class="ck-rung-cond">자금 배관·단위 경제·시장 세 영역 모두에서 점등</span></li>
+        <li class="ck-rung" data-stage="4"><span class="ck-rung-n">4</span><span class="ck-rung-name">붕괴</span><span class="ck-rung-cond">추세 붕괴(M12)와 우량·고위험 격차(M10)가 함께 점등</span></li>
+      </ol>
+    </section>
+
+    <section class="ck-card" id="hazard">
+      <h2>반도체지수 35% 급락 확률</h2>
+      <p class="ck-sub">이번 주 종가에서 35% 넘게 떨어질 확률 추정치예요. 1994년 이후 실제로 그런 급락이 뒤따른 주의 비율(평소)에, 켜진 경고등만큼 가중치를 곱했어요.</p>
+      <div class="ck-haz">
+        <div class="ck-haz-item">
+          <span class="ck-haz-h">3주 안</span>
+          <b class="ck-big dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=haz_trade">—</b>
+          <span class="ck-small">평소 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value2" data-where="id=haz_trade">—</span></span>
+          <span class="ck-small">가중치 ×<span class="dash-skeleton" data-draw="val" data-nounit data-source="cockpit" data-field="value3" data-where="id=haz_trade">—</span></span>
+        </div>
+        <div class="ck-haz-item">
+          <span class="ck-haz-h">3개월 안</span>
+          <b class="ck-big dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=haz_trend">—</b>
+          <span class="ck-small">평소 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value2" data-where="id=haz_trend">—</span></span>
+          <span class="ck-small">가중치 ×<span class="dash-skeleton" data-draw="val" data-nounit data-source="cockpit" data-field="value3" data-where="id=haz_trend">—</span></span>
+        </div>
+        <div class="ck-haz-item">
+          <span class="ck-haz-h">12개월 안</span>
+          <b class="ck-big dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=haz_tail">—</b>
+          <span class="ck-small">평소 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value2" data-where="id=haz_tail">—</span></span>
+          <span class="ck-small">가중치 ×<span class="dash-skeleton" data-draw="val" data-nounit data-source="cockpit" data-field="value3" data-where="id=haz_tail">—</span></span>
+        </div>
+      </div>
+      <p class="ck-small">경고 점수 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=sum_score">—</span> · 취약도 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=par_F">—</span> (수동 입력, 50이 중립)</p>
+    </section>
+  </div>
+
+  <section class="ck-sec" id="lights">
+    <h2>경고등 10개</h2>
+    <p class="ck-sub">점등은 기준을 넘었다는 뜻이고, 주의는 기준의 절반쯤 왔거나 최근 20거래일 안에 점등됐다는 뜻이에요. 점선 칸은 아직 판정할 수 없는 경고등이에요.</p>
+
+    <div class="ck-tier" id="tier-plumbing">
+      <h3>자금 배관 <span>돈줄이 막히는지</span></h3>
+      <div class="ck-tiles">
+        <article class="ck-tile" id="light-T1" data-id="T1">
+          <div class="ck-tile-top"><span class="ck-code">T1</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=T1">—</span></div>
+          <h4 class="ck-tile-name">AI 기업 신용 압박</h4>
+          <p class="ck-tile-what">아마존·구글·메타, 오라클, 코어위브, 엔비디아 주가가 S&amp;P500보다 크게 뒤처지는지 봐요. 21거래일 상대수익률 기준.</p>
+          <p class="ck-tile-val"><b class="dash-skeleton" data-draw="val" data-signed data-source="cockpit" data-field="value" data-where="id=T1">—</b></p>
+          <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=T1">—</p>
+          <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=T1">—</p>
+          <p class="ck-tile-foot"><span class="ck-tag">대체 지표</span><span>기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=T1">—</span></span></p>
+        </article>
+        <article class="ck-tile" id="light-T2" data-id="T2">
+          <div class="ck-tile-top"><span class="ck-code">T2</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=T2">—</span></div>
+          <h4 class="ck-tile-name">사모신용 압박</h4>
+          <p class="ck-tile-what">사모신용 펀드(BDC) 4종이 하이일드 채권보다 크게 뒤처지는지 봐요.</p>
+          <p class="ck-tile-val"><b class="dash-skeleton" data-draw="val" data-signed data-source="cockpit" data-field="value" data-where="id=T2">—</b></p>
+          <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=T2">—</p>
+          <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=T2">—</p>
+          <p class="ck-tile-foot"><span class="ck-tag">대체 지표</span><span>기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=T2">—</span></span></p>
+        </article>
+        <article class="ck-tile" id="light-T3" data-id="T3">
+          <div class="ck-tile-top"><span class="ck-code">T3</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=T3">—</span></div>
+          <h4 class="ck-tile-name">AI 연구소 자금줄 압박</h4>
+          <p class="ck-tile-what">AI 연구소에 돈을 대는 소프트뱅크가 닛케이225보다 크게 뒤처지는지 봐요.</p>
+          <p class="ck-tile-val"><b class="dash-skeleton" data-draw="val" data-signed data-source="cockpit" data-field="value" data-where="id=T3">—</b></p>
+          <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=T3">—</p>
+          <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=T3">—</p>
+          <p class="ck-tile-foot"><span class="ck-tag">대체 지표</span><span>기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=T3">—</span></span></p>
+        </article>
+        <article class="ck-tile" id="light-T4" data-id="T4">
+          <div class="ck-tile-top"><span class="ck-code">T4</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=T4">—</span></div>
+          <h4 class="ck-tile-name">엔비디아 매출채권</h4>
+          <p class="ck-tile-what">엔비디아가 아직 받지 못한 판매 대금이 분기 매출의 몇 %인지 봐요. SEC 공시 기준.</p>
+          <p class="ck-tile-val"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=T4">—</b></p>
+          <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=T4">—</p>
+          <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=T4">—</p>
+          <p class="ck-tile-foot"><span class="ck-tag">원본 방식</span><span>분기말 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=T4">—</span></span></p>
+        </article>
+      </div>
+    </div>
+
+    <div class="ck-tier" id="tier-unit">
+      <h3>단위 경제 <span>AI가 돈을 버는지</span></h3>
+      <div class="ck-tiles">
+        <article class="ck-tile" id="light-U6" data-id="U6">
+          <div class="ck-tile-top"><span class="ck-code">U6</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=U6">—</span></div>
+          <h4 class="ck-tile-name">GPU 임대료</h4>
+          <p class="ck-tile-what">H100 GPU를 빌리는 시간당 가격이 크게 떨어지는지 봐요. 공개 마켓(Vast.ai) 가격을 매일 기록해요.</p>
+          <p class="ck-tile-val"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=U6">—</b></p>
+          <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=U6">—</p>
+          <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=U6">—</p>
+          <p class="ck-tile-foot"><span class="ck-tag">대체 지표</span><span>기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=U6">—</span></span></p>
+        </article>
+        <article class="ck-tile" id="light-U7" data-id="U7">
+          <div class="ck-tile-top"><span class="ck-code">U7</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=U7">—</span></div>
+          <h4 class="ck-tile-name">GPU 선물 곡선</h4>
+          <p class="ck-tile-what">GPU 선물 가격이 현물보다 싸지는지 봐요. 앞으로 임대료가 떨어진다는 예상이 퍼졌다는 뜻이에요.</p>
+          <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=U7">—</p>
+          <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=U7">—</p>
+          <p class="ck-tile-foot"><span class="ck-tag">원본도 대기</span></p>
+        </article>
+        <article class="ck-tile" id="light-U8" data-id="U8">
+          <div class="ck-tile-top"><span class="ck-code">U8</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=U8">—</span></div>
+          <h4 class="ck-tile-name">AI 토큰 지출</h4>
+          <p class="ck-tile-what">AI 모델 사용량(토큰)에 단가를 곱한 지출이 13주 전보다 줄어드는지 봐요. OpenRouter 공개 통계 기준.</p>
+          <p class="ck-tile-val"><b class="dash-skeleton" data-draw="val" data-signed data-source="cockpit" data-field="value" data-where="id=U8">—</b></p>
+          <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=U8">—</p>
+          <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=U8">—</p>
+          <p class="ck-tile-foot"><span class="ck-tag">대체 지표</span><span>주 마감 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=U8">—</span></span></p>
+        </article>
+        <article class="ck-tile" id="light-U9" data-id="U9">
+          <div class="ck-tile-top"><span class="ck-code">U9</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=U9">—</span></div>
+          <h4 class="ck-tile-name">아시아 AI 하드웨어</h4>
+          <p class="ck-tile-what">TSMC와 폭스콘(홍하이) 월매출 증가세가 고점에서 크게 꺾이는지 봐요. 대만 공시 기준.</p>
+          <p class="ck-tile-val"><b class="dash-skeleton" data-draw="val" data-signed data-source="cockpit" data-field="value" data-where="id=U9">—</b></p>
+          <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=U9">—</p>
+          <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=U9">—</p>
+          <p class="ck-tile-foot"><span class="ck-tag">일부 원본</span><span>최근 월 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=U9">—</span></span></p>
+        </article>
+      </div>
+    </div>
+
+    <div class="ck-tier" id="tier-market">
+      <h3>시장 <span>가격이 무너지는지</span></h3>
+      <div class="ck-tiles">
+        <article class="ck-tile" id="light-M10" data-id="M10">
+          <div class="ck-tile-top"><span class="ck-code">M10</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=M10">—</span></div>
+          <h4 class="ck-tile-name">우량·고위험 격차</h4>
+          <p class="ck-tile-what">현금이 많은 빅테크 4사와 빚으로 크는 네오클라우드 3사의 60거래일 수익률 차이를 봐요.</p>
+          <p class="ck-tile-val"><b class="dash-skeleton" data-draw="val" data-signed data-source="cockpit" data-field="value" data-where="id=M10">—</b></p>
+          <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=M10">—</p>
+          <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=M10">—</p>
+          <p class="ck-tile-foot"><span class="ck-tag">원본 방식</span><span>기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=M10">—</span></span></p>
+        </article>
+        <article class="ck-tile" id="light-M12" data-id="M12">
+          <div class="ck-tile-top"><span class="ck-code">M12</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=M12">—</span></div>
+          <h4 class="ck-tile-name">추세 붕괴 확산</h4>
+          <p class="ck-tile-what">AI 관련 35종목 중 하락 추세에 들어간 종목의 비율을 봐요.</p>
+          <p class="ck-tile-val"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=M12">—</b></p>
+          <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=M12">—</p>
+          <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=M12">—</p>
+          <p class="ck-tile-foot"><span class="ck-tag">대체 지표</span><span>기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=M12">—</span></span></p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="ck-sec" id="history">
+    <h2>지난 1년, 경고등이 켜진 흐름</h2>
+    <p class="ck-sub">과거 날짜는 그날 알 수 있었던 가격과 공시로 다시 계산했어요. 3거래일도 못 간 깜빡임은 앞의 상태로 메웠고, GPU 임대료는 기록을 시작한 날부터 들어가요.</p>
+    <div class="ck-row2">
+      <div class="ck-card" id="hist-count">
+        <h3>켜진 경고등 수</h3>
+        <p class="ck-legend"><span><i class="ck-key ck-key-bad"></i>점등</span><span><i class="ck-key ck-key-warn"></i>주의</span></p>
+        <div class="ck-chart dash-skeleton" data-draw="chart-count" data-source="cockpit"></div>
+      </div>
+      <div class="ck-card" id="hist-haz">
+        <h3>12개월 급락 확률 추정</h3>
+        <p class="ck-legend"><span><i class="ck-key ck-key-line"></i>추정치</span><span><i class="ck-key ck-key-ref"></i>평소</span></p>
+        <div class="ck-chart dash-skeleton" data-draw="chart-haz" data-source="cockpit"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ck-sec" id="groups">
+    <h2>그룹별 52주 고점 대비 하락</h2>
+    <p class="ck-sub">그룹 안 종목을 같은 비중으로 묶은 지수 기준이에요.</p>
+    <div class="ck-tablewrap ck-data dash-skeleton">
+      <table class="ck-table" data-source="cockpit" data-row-key="id">
+        <thead><tr><th data-field="name">그룹</th><th class="ck-num" data-field="value">고점 대비</th><th class="ck-num" data-field="value2">1개월</th><th class="ck-num" data-field="value3">3개월</th><th class="ck-wide" data-field="note">종목</th></tr></thead>
+        <tbody data-draw="groups"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ck-sec" id="macro">
+    <h2>거시 경고등</h2>
+    <p class="ck-sub">AI 경고등과 따로, 금리·달러·신용·고용 쪽 압력을 봐요. 위험 단계 계산에는 넣지 않아요.</p>
+    <div class="ck-card" id="quad">
+      <h3>성장·물가 국면</h3>
+      <p class="ck-quad-name"><span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="name" data-where="id=quad">—</span> <span class="ck-small">(4분면 중 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=quad">—</span>)</span></p>
+      <p class="ck-small dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=quad">—</p>
+      <p class="ck-small">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=quad">—</span></p>
+    </div>
+    <div class="ck-mtiles">
+      <article class="ck-mtile" id="macro-2y" data-id="mac_2y">
+        <div class="ck-tile-top"><h4 class="ck-tile-name">2년물 금리</h4><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=mac_2y">—</span></div>
+        <p class="ck-mval"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=mac_2y">—</b></p>
+        <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=mac_2y">—</p>
+        <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=mac_2y">—</p>
+        <p class="ck-tile-foot">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=mac_2y">—</span></p>
+      </article>
+      <article class="ck-mtile" id="macro-10y" data-id="mac_10y">
+        <div class="ck-tile-top"><h4 class="ck-tile-name">10년물 금리</h4><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=mac_10y">—</span></div>
+        <p class="ck-mval"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=mac_10y">—</b></p>
+        <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=mac_10y">—</p>
+        <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=mac_10y">—</p>
+        <p class="ck-tile-foot">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=mac_10y">—</span></p>
+      </article>
+      <article class="ck-mtile" id="macro-curve" data-id="mac_curve">
+        <div class="ck-tile-top"><h4 class="ck-tile-name">장단기 금리차</h4><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=mac_curve">—</span></div>
+        <p class="ck-mval"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=mac_curve">—</b></p>
+        <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=mac_curve">—</p>
+        <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=mac_curve">—</p>
+        <p class="ck-tile-foot">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=mac_curve">—</span></p>
+      </article>
+      <article class="ck-mtile" id="macro-hy" data-id="mac_hy">
+        <div class="ck-tile-top"><h4 class="ck-tile-name">하이일드 스프레드</h4><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=mac_hy">—</span></div>
+        <p class="ck-mval"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=mac_hy">—</b></p>
+        <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=mac_hy">—</p>
+        <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=mac_hy">—</p>
+        <p class="ck-tile-foot">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=mac_hy">—</span></p>
+      </article>
+      <article class="ck-mtile" id="macro-vix" data-id="mac_vix">
+        <div class="ck-tile-top"><h4 class="ck-tile-name">변동성 지수(VIX)</h4><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=mac_vix">—</span></div>
+        <p class="ck-mval"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=mac_vix">—</b></p>
+        <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=mac_vix">—</p>
+        <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=mac_vix">—</p>
+        <p class="ck-tile-foot">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=mac_vix">—</span></p>
+      </article>
+      <article class="ck-mtile" id="macro-claims" data-id="mac_claims">
+        <div class="ck-tile-top"><h4 class="ck-tile-name">실업수당 청구</h4><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=mac_claims">—</span></div>
+        <p class="ck-mval"><b class="dash-skeleton" data-draw="val" data-signed data-source="cockpit" data-field="value" data-where="id=mac_claims">—</b></p>
+        <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=mac_claims">—</p>
+        <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=mac_claims">—</p>
+        <p class="ck-tile-foot">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=mac_claims">—</span></p>
+      </article>
+      <article class="ck-mtile" id="macro-sahm" data-id="mac_sahm">
+        <div class="ck-tile-top"><h4 class="ck-tile-name">삼의 법칙</h4><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=mac_sahm">—</span></div>
+        <p class="ck-mval"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=mac_sahm">—</b></p>
+        <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=mac_sahm">—</p>
+        <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=mac_sahm">—</p>
+        <p class="ck-tile-foot">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=mac_sahm">—</span></p>
+      </article>
+      <article class="ck-mtile" id="macro-nfci" data-id="mac_nfci">
+        <div class="ck-tile-top"><h4 class="ck-tile-name">금융 여건 지수</h4><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=mac_nfci">—</span></div>
+        <p class="ck-mval"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=mac_nfci">—</b></p>
+        <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=mac_nfci">—</p>
+        <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=mac_nfci">—</p>
+        <p class="ck-tile-foot">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=mac_nfci">—</span></p>
+      </article>
+      <article class="ck-mtile" id="macro-usd" data-id="mac_usd">
+        <div class="ck-tile-top"><h4 class="ck-tile-name">달러 강세</h4><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=mac_usd">—</span></div>
+        <p class="ck-mval"><b class="dash-skeleton" data-draw="val" data-signed data-source="cockpit" data-field="value" data-where="id=mac_usd">—</b></p>
+        <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=mac_usd">—</p>
+        <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=mac_usd">—</p>
+        <p class="ck-tile-foot">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=mac_usd">—</span></p>
+      </article>
+      <article class="ck-mtile" id="macro-pce" data-id="mac_pce">
+        <div class="ck-tile-top"><h4 class="ck-tile-name">실질 소비 둔화</h4><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=mac_pce">—</span></div>
+        <p class="ck-mval"><b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=mac_pce">—</b></p>
+        <p class="ck-tile-note dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=mac_pce">—</p>
+        <p class="ck-tile-thr dash-skeleton" data-draw="txt" data-source="cockpit" data-field="threshold" data-where="id=mac_pce">—</p>
+        <p class="ck-tile-foot">기준 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=mac_pce">—</span></p>
+      </article>
+    </div>
+  </section>
+
+  <section class="ck-sec" id="changes">
+    <h2>최근 바뀐 것</h2>
+    <p class="ck-sub">경고등과 위험 단계가 바뀐 날이에요. 3거래일 넘게 이어진 변화만 적어요.</p>
+    <div class="ck-tablewrap ck-data dash-skeleton">
+      <table class="ck-table" data-source="cockpit" data-row-key="id">
+        <thead><tr><th data-field="date">날짜</th><th data-field="code">코드</th><th data-field="name">항목</th><th data-field="note">변화</th></tr></thead>
+        <tbody data-draw="changes"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ck-sec" id="rules">
+    <h2>단계별 내 행동 규칙</h2>
+    <p class="ck-sub">단계별로 무엇을 할지는 아직 정하지 않았어요. 이 페이지는 투자 자문이 아니라 판단을 돕는 참고 자료예요.</p>
+    <div class="ck-tablewrap">
+      <table class="ck-table ck-rules">
+        <thead><tr><th>단계</th><th>내 규칙</th></tr></thead>
+        <tbody>
+          <tr><td>0 잠복</td><td>아직 정하지 않음</td></tr>
+          <tr><td>1 균열</td><td>아직 정하지 않음</td></tr>
+          <tr><td>2 확산</td><td>아직 정하지 않음</td></tr>
+          <tr><td>3 전이</td><td>아직 정하지 않음</td></tr>
+          <tr><td>4 붕괴</td><td>아직 정하지 않음</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="ck-notes" id="notes">
+    <summary>계산 방법과 한계</summary>
+    <div class="ck-notes-body">
+      <p>외부 리서치 자료의 경고등 10개 구조를 참고해 공개 데이터로 다시 만든 페이지예요. 그 자료(아래 ‘원본’)의 수치·문장·차트는 쓰지 않았고, 모든 값은 아래 공개 데이터로 직접 계산해요.</p>
+      <p><b>대체 지표.</b> T1~T3은 원본이 쓰는 신용부도스와프(CDS) 대신 주가 상대수익률을 봐요. 21거래일 상대수익률이 직전 1년 변동폭(표준편차)의 2배 넘게 나쁘면 점등, 1배면 주의예요. M12는 원본의 추세 모델 대신 ‘종가가 63거래일 평균 아래이고 평균선도 10거래일 전보다 낮음’을 하락 추세로 봐요.</p>
+      <p><b>GPU 임대료(U6).</b> Vast.ai 공개 매물 중 H100 SXM의 GPU 1장당 시간당 가격 중간값을 매일 기록해요. 90일이 쌓이면 판정을 시작해요. <b>토큰 지출(U8).</b> OpenRouter 공개 통계의 제공사별 주간 토큰에, 최근 7일 모델별 단가로 구한 제공사별 평균 단가를 곱한 추정치예요. <b>아시아 하드웨어(U9).</b> 대만 공시(MOPS)의 TSMC·홍하이 월매출로 계산해요. 한국 반도체 수출은 공개 API가 없어 수동으로 넣어야 해요.</p>
+      <p><b>급락 확률.</b> 확률 = 1 − (1 − 평소 확률)^가중치. 가중치 = e^(0.1 × a × (취약도 − 50) ÷ 10) × e^(b × 경고 점수)이고, a는 3주·3개월·12개월에 0.5·1.0·1.5, b는 1.5·1.0·0.5예요. 경고 점수는 점등 하나당 자금 배관 0.15, 단위 경제 0.20, 시장 0.25를 더하고 주의는 절반, 세 영역이 모두 점등이면 0.30을 더해요. 평소 확률은 반도체지수(SOX)가 1994년 이후 매주 마지막 거래일 종가에서 그 기간 안에 35% 넘게 떨어진 적이 있는 주의 비율이에요.</p>
+      <p><b>취약도.</b> 재무 지표로 0~100점을 매기는 항목인데, 여기서는 아직 계산하지 않고 중립값 50을 써요.</p>
+      <p><b>갱신.</b> 평일(화~토) 아침 8시쯤(한국 시간) GitHub Actions가 공개 데이터를 다시 받아 계산해 올려요. 계산 코드와 날마다의 기록은 <a href="https://github.com/bluelagoon1222/AI-Bubble-Check">GitHub 저장소</a>에서 볼 수 있어요.</p>
+    </div>
+  </details>
+</div>
+
+</main>
+<footer class="foot">
+  <p>투자 자문이 아니에요. 공개 데이터로 계산한 참고 자료이고, 단계별로 무엇을 할지는 직접 정하세요.</p>
+  <p>데이터: Yahoo Finance, FRED, SEC EDGAR, OpenRouter, Vast.ai, 대만 MOPS · 계산 코드: <a href="https://github.com/bluelagoon1222/AI-Bubble-Check">GitHub</a></p>
+  <p id="errs" hidden></p>
+</footer>
+<script>
+/* 데이터 읽기와 다시 그리기: data/cockpit.json 하나를 읽어 페이지의 그리기 함수에 넘긴다 */
+(() => {
+  let state = { status: 'loading', data: [], meta: null };
+  const draws = new Map();
+  const listeners = [];
+  const safe = (fn, arg) => { try { fn(arg); } catch (e) { console.error(e); } };
+  const runDraw = (name, fn) => document.querySelectorAll('[data-draw="' + name + '"]').forEach((el) => safe(fn, el));
+  const runAll = () => { listeners.forEach((fn) => safe(fn)); draws.forEach((fn, name) => runDraw(name, fn)); };
+  window.dash = {
+    data: (id) => (id === 'cockpit' ? state : { status: 'missing', data: [], meta: null }),
+    onData: (fn) => { listeners.push(fn); safe(fn); },
+    draw: (name, fn) => {
+      if (typeof fn === 'function') { draws.set(name, fn); runDraw(name, fn); }
+      else if (draws.has(name)) runDraw(name, draws.get(name));
+    },
+  };
+
+  if (window.top !== window.self) {
+    const back = document.getElementById('back');
+    if (back) back.hidden = true;
+  }
+
+  const upd = document.getElementById('upd');
+  const errs = document.getElementById('errs');
+  const metaVal = (meta, label) => {
+    const m = (meta || []).find((x) => x && x.label === label);
+    return m ? m.value : null;
+  };
+  function showMeta(meta) {
+    const at = metaVal(meta, '계산 시각');
+    const t = at ? new Date(at) : null;
+    if (t && !isNaN(t)) {
+      const parts = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+        .formatToParts(t).reduce((o, p) => ((o[p.type] = p.value), o), {});
+      const days = (Date.now() - t.getTime()) / 864e5;
+      upd.textContent = '마지막 계산 ' + parts.year + '-' + parts.month + '-' + parts.day + ' ' + parts.hour + ':' + parts.minute + ' (한국 시간)' + (days > 4 ? ' · ' + Math.floor(days) + '일 지난 값이에요' : '');
+      upd.classList.toggle('is-stale', days > 4);
+    } else {
+      upd.textContent = '';
+    }
+    const e = metaVal(meta, '수집 오류');
+    if (e && e !== '없음') {
+      errs.textContent = '최근 계산에서 받지 못한 자료: ' + e;
+      errs.hidden = false;
+    }
+  }
+
+  fetch('data/cockpit.json', { cache: 'no-cache' })
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then((j) => {
+      state = { status: 'ok', data: Array.isArray(j.rows) ? j.rows : [], meta: j.meta || null };
+      runAll();
+      showMeta(j.meta);
+    })
+    .catch((e) => {
+      console.error(e);
+      state = { status: 'error', data: [], meta: null, message: String(e) };
+      runAll();
+      upd.textContent = '데이터를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.';
+      upd.classList.add('is-stale');
+    });
+
+  let lastW = window.innerWidth;
+  let rt = null;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === lastW) return;
+    lastW = window.innerWidth;
+    clearTimeout(rt);
+    rt = setTimeout(runAll, 150);
+  });
+})();
+</script>
+<script>
+(() => {
+  const SRC = 'cockpit';
+  const ST = ['firing', 'watch', 'quiet', 'pending', 'error'];
+  const nf = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
+  const hasD3 = typeof d3 !== 'undefined';
+  const P = hasD3 ? d3.utcParse('%Y-%m-%d') : null;
+  const fmtMD = hasD3 ? d3.utcFormat('%Y년 %-m월 %-d일') : null;
+  let memoArr = null;
+  let memoMap = null;
+
+  const get = () => dash.data(SRC);
+  function idx() {
+    const d = get();
+    if (d.status !== 'ok' || !Array.isArray(d.data)) return null;
+    if (d.data !== memoArr) {
+      memoArr = d.data;
+      memoMap = new Map(d.data.map((r) => [r.id, r]));
+    }
+    return memoMap;
+  }
+  function rowsOf(kind) {
+    const d = get();
+    return d.status === 'ok' && Array.isArray(d.data) ? d.data.filter((r) => r.kind === kind) : [];
+  }
+  function idOf(el) {
+    const m = (el.getAttribute('data-where') || '').match(/(?:^|&)id=([^&]*)/);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function settle(el) {
+    if (get().status !== 'loading') el.classList.remove('dash-skeleton');
+  }
+  function num(v) {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+  function fmtVal(v, unit, signed) {
+    const n = num(v);
+    if (n === null) return '—';
+    const s = nf.format(Math.abs(n));
+    const sign = n < 0 ? '-' : signed && n > 0 ? '+' : '';
+    if (unit && unit.charAt(0) === '$') return sign + '$' + s + unit.slice(1);
+    return sign + s + (unit || '');
+  }
+  function cell(el) {
+    const m = idx();
+    return m ? m.get(idOf(el)) : null;
+  }
+
+  dash.draw('val', (el) => {
+    settle(el);
+    const r = cell(el);
+    const f = el.getAttribute('data-field');
+    el.textContent = r ? fmtVal(r[f], el.hasAttribute('data-nounit') ? '' : r.unit, el.hasAttribute('data-signed')) : '—';
+  });
+
+  dash.draw('txt', (el) => {
+    settle(el);
+    const r = cell(el);
+    const v = r ? r[el.getAttribute('data-field')] : null;
+    el.textContent = v === null || v === undefined || v === '' ? '—' : String(v);
+  });
+
+  dash.draw('st', (el) => {
+    settle(el);
+    const r = cell(el);
+    el.textContent = r && r.status_ko ? r.status_ko : '—';
+    ST.forEach((s) => el.classList.toggle('is-' + s, !!r && r.status === s));
+  });
+
+  dash.onData(() => {
+    const m = idx();
+    const loading = get().status === 'loading';
+    document.querySelectorAll('.ck [data-id]').forEach((t) => {
+      const r = m ? m.get(t.getAttribute('data-id')) : null;
+      ST.forEach((s) => t.classList.toggle('is-' + s, !!r && r.status === s));
+    });
+    const s = m ? m.get('sum_stage') : null;
+    const now = s ? num(s.value) : null;
+    document.querySelectorAll('.ck-rung[data-stage]').forEach((li) => {
+      const n = Number(li.getAttribute('data-stage'));
+      li.classList.toggle('is-now', now !== null && n === now);
+      li.classList.toggle('is-past', now !== null && n < now);
+      if (now !== null && n === now) li.setAttribute('aria-current', 'step');
+      else li.removeAttribute('aria-current');
+    });
+    if (!loading) document.querySelectorAll('.ck-data.dash-skeleton').forEach((w) => w.classList.remove('dash-skeleton'));
+  });
+
+  function td(text, cls) {
+    const c = document.createElement('td');
+    if (cls) c.className = cls;
+    c.textContent = text === null || text === undefined || text === '' ? '—' : String(text);
+    return c;
+  }
+  function stateRow(cols) {
+    const st = get().status;
+    const tr = document.createElement('tr');
+    const c = td(st === 'loading' ? ' ' : st === 'error' ? '불러오지 못했어요.' : '아직 기록이 없어요.', 'ck-muted');
+    c.colSpan = cols;
+    tr.append(c);
+    return tr;
+  }
+
+  dash.draw('groups', (tb) => {
+    const rows = rowsOf('group').sort((a, b) => (num(a.sort) || 0) - (num(b.sort) || 0));
+    if (!rows.length) { tb.replaceChildren(stateRow(5)); return; }
+    const worst = Math.max(1, ...rows.map((r) => Math.abs(num(r.value) || 0)));
+    tb.replaceChildren(...rows.map((r) => {
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-key', r.id);
+      const dd = document.createElement('td');
+      dd.className = 'ck-num';
+      const wrap = document.createElement('span');
+      wrap.className = 'ck-bar';
+      const track = document.createElement('span');
+      track.className = 'ck-track';
+      const bar = document.createElement('i');
+      bar.style.width = Math.round((100 * Math.abs(num(r.value) || 0)) / worst) + '%';
+      track.append(bar);
+      const t = document.createElement('span');
+      t.textContent = fmtVal(r.value, '%', true);
+      wrap.append(track, t);
+      dd.append(wrap);
+      tr.append(td(r.name), dd, td(fmtVal(r.value2, '%', true), 'ck-num'), td(fmtVal(r.value3, '%', true), 'ck-num'), td(r.note, 'ck-small ck-wide'));
+      return tr;
+    }));
+  });
+
+  dash.draw('changes', (tb) => {
+    const rows = rowsOf('log').sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    if (!rows.length) { tb.replaceChildren(stateRow(4)); return; }
+    tb.replaceChildren(...rows.map((r) => {
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-key', r.id);
+      const chg = td(r.note, 'ck-chg' + (r.status ? ' is-' + r.status : ''));
+      tr.append(td(r.date, 'ck-nowrap'), td(r.code, 'ck-nowrap'), td(r.name), chg);
+      return tr;
+    }));
+  });
+
+  function hist() {
+    return rowsOf('hist').filter((r) => r.date).sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+  function chartMsg(el) {
+    const st = get().status;
+    const p = document.createElement('p');
+    p.className = 'ck-muted';
+    p.textContent = st === 'loading' ? '' : st === 'error' ? '차트를 불러오지 못했어요.' : '기록이 아직 없어요.';
+    el.replaceChildren(p);
+  }
+  function monthLabel(r) {
+    const mo = Number(r.date.slice(5, 7));
+    return mo === 1 ? r.date.slice(0, 4) + '년' : mo + '월';
+  }
+  function monthTicks(rows, xpos, minGap) {
+    const out = [];
+    let last = -1e9;
+    rows.forEach((r, i) => {
+      if (i === 0 || r.date.slice(0, 7) !== rows[i - 1].date.slice(0, 7)) {
+        const px = xpos(r);
+        if (px - last >= minGap) { out.push(r); last = px; }
+      }
+    });
+    return out;
+  }
+  function addTooltip(el, svg, rows, xpos, box, lines) {
+    const tip = document.createElement('div');
+    tip.className = 'ck-tip';
+    tip.hidden = true;
+    el.append(tip);
+    const guide = svg.append('line').attr('y1', box.t).attr('y2', box.h - box.b)
+      .style('stroke', 'var(--cds-chart-reference, var(--color-fg-muted))').style('display', 'none');
+    const show = (ev) => {
+      const [mx] = d3.pointer(ev, svg.node());
+      let best = 0;
+      let bd = Infinity;
+      rows.forEach((r, i) => {
+        const dd = Math.abs(xpos(r) - mx);
+        if (dd < bd) { bd = dd; best = i; }
+      });
+      const r = rows[best];
+      const x = xpos(r);
+      guide.attr('x1', x).attr('x2', x).style('display', null);
+      tip.replaceChildren(...lines(r).map(([t, cls]) => {
+        const dv = document.createElement('div');
+        if (cls) dv.className = cls;
+        dv.textContent = t;
+        return dv;
+      }));
+      tip.hidden = false;
+      const tw = tip.offsetWidth;
+      let left = x + 12;
+      if (left + tw > el.clientWidth) left = x - tw - 12;
+      tip.style.left = Math.max(0, left) + 'px';
+      tip.style.top = box.t + 'px';
+    };
+    svg.append('rect').attr('x', box.l).attr('y', box.t)
+      .attr('width', Math.max(0, box.w - box.l - box.r)).attr('height', Math.max(0, box.h - box.t - box.b))
+      .style('fill', 'transparent').style('cursor', 'crosshair')
+      .on('pointermove', show).on('pointerdown', show)
+      .on('pointerleave', () => { tip.hidden = true; guide.style('display', 'none'); });
+  }
+
+  function noD3(el) {
+    const p = document.createElement('p');
+    p.className = 'ck-muted';
+    p.textContent = get().status === 'loading' ? '' : '차트 도구(d3)를 불러오지 못해 차트를 그리지 못했어요.';
+    el.replaceChildren(p);
+  }
+
+  dash.draw('chart-count', (el) => {
+    settle(el);
+    if (!hasD3) { noD3(el); return; }
+    const rows = hist();
+    if (!rows.length) { chartMsg(el); return; }
+    el.replaceChildren();
+    const box = { w: Math.max(260, el.clientWidth), h: 210, t: 12, r: 8, b: 26, l: 26 };
+    const x = d3.scaleBand().domain(rows.map((r) => r.date)).range([box.l, box.w - box.r]).paddingInner(0.12);
+    const xc = (r) => x(r.date) + x.bandwidth() / 2;
+    const y = d3.scaleLinear().domain([0, 10]).range([box.h - box.b, box.t]);
+    const svg = d3.select(el).append('svg').attr('width', box.w).attr('height', box.h)
+      .attr('viewBox', `0 0 ${box.w} ${box.h}`).attr('role', 'img')
+      .attr('aria-label', '지난 1년 날짜별로 점등과 주의 상태였던 경고등 수를 쌓은 막대 차트');
+    svg.append('g').selectAll('line').data([0, 5, 10]).join('line')
+      .attr('x1', box.l).attr('x2', box.w - box.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v))
+      .style('stroke', 'var(--cds-chart-grid)');
+    svg.append('g').attr('class', 'ck-axis').selectAll('text').data([0, 5, 10]).join('text')
+      .attr('x', box.l - 6).attr('y', (v) => y(v)).attr('dy', '0.32em').attr('text-anchor', 'end').text((v) => v);
+    svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (r) => x(r.date)).attr('width', x.bandwidth())
+      .attr('y', (r) => y(num(r.n_firing) || 0)).attr('height', (r) => y(0) - y(num(r.n_firing) || 0))
+      .style('fill', 'var(--color-bad)');
+    svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (r) => x(r.date)).attr('width', x.bandwidth())
+      .attr('y', (r) => y((num(r.n_firing) || 0) + (num(r.n_watch) || 0)))
+      .attr('height', (r) => y(num(r.n_firing) || 0) - y((num(r.n_firing) || 0) + (num(r.n_watch) || 0)))
+      .style('fill', 'var(--color-warn)').style('opacity', 0.6);
+    svg.append('g').attr('class', 'ck-axis').selectAll('text').data(monthTicks(rows, xc, 46)).join('text')
+      .attr('x', xc).attr('y', box.h - 6).attr('text-anchor', 'middle').text(monthLabel);
+    addTooltip(el, svg, rows, xc, box, (r) => [
+      [fmtMD(P(r.date)), 'ck-tip-h'],
+      [`${r.stage}단계 · 점등 ${r.n_firing}개 · 주의 ${r.n_watch}개`],
+      [num(r.n_firing) ? `점등: ${r.note}` : '점등 없음', 'ck-muted'],
+    ]);
+  });
+
+  dash.draw('chart-haz', (el) => {
+    settle(el);
+    if (!hasD3) { noD3(el); return; }
+    const rows = hist().filter((r) => num(r.haz_tail) !== null);
+    if (!rows.length) { chartMsg(el); return; }
+    el.replaceChildren();
+    const m = idx();
+    const baseRow = m ? m.get('haz_tail') : null;
+    const base = baseRow ? num(baseRow.value2) : null;
+    const box = { w: Math.max(260, el.clientWidth), h: 210, t: 14, r: 8, b: 26, l: 40 };
+    const x = d3.scaleUtc().domain(d3.extent(rows, (r) => P(r.date))).range([box.l, box.w - box.r]);
+    const xr = (r) => x(P(r.date));
+    const vals = rows.map((r) => num(r.haz_tail)).concat(base === null ? [] : [base]);
+    const y = d3.scaleLinear().domain([Math.max(0, d3.min(vals) - 2), d3.max(vals) + 2]).nice(4).range([box.h - box.b, box.t]);
+    const svg = d3.select(el).append('svg').attr('width', box.w).attr('height', box.h)
+      .attr('viewBox', `0 0 ${box.w} ${box.h}`).attr('role', 'img')
+      .attr('aria-label', '지난 1년 반도체지수 12개월 급락 확률 추정치 선 차트, 평소 확률 기준선 포함');
+    const ticks = y.ticks(4);
+    svg.append('g').selectAll('line').data(ticks).join('line')
+      .attr('x1', box.l).attr('x2', box.w - box.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v))
+      .style('stroke', 'var(--cds-chart-grid)');
+    svg.append('g').attr('class', 'ck-axis').selectAll('text').data(ticks).join('text')
+      .attr('x', box.l - 6).attr('y', (v) => y(v)).attr('dy', '0.32em').attr('text-anchor', 'end').text((v) => v + '%');
+    if (base !== null) {
+      svg.append('line').attr('x1', box.l).attr('x2', box.w - box.r).attr('y1', y(base)).attr('y2', y(base))
+        .style('stroke', 'var(--cds-chart-reference, var(--color-fg-muted))').style('stroke-width', 1.5).style('stroke-dasharray', '5 4');
+      svg.append('g').attr('class', 'ck-axis').append('text').attr('x', box.w - box.r).attr('y', y(base) - 5)
+        .attr('text-anchor', 'end').style('paint-order', 'stroke').style('stroke', 'var(--color-panel)')
+        .style('stroke-width', 4).style('stroke-linejoin', 'round').text(`평소 ${fmtVal(base, '%')}`);
+    }
+    svg.append('path').datum(rows)
+      .attr('d', d3.line().x(xr).y((r) => y(num(r.haz_tail))))
+      .style('fill', 'none').style('stroke', 'var(--color-bad)').style('stroke-width', 2);
+    svg.append('g').attr('class', 'ck-axis').selectAll('text').data(monthTicks(rows, xr, 46)).join('text')
+      .attr('x', xr).attr('y', box.h - 6).attr('text-anchor', 'middle').text(monthLabel);
+    addTooltip(el, svg, rows, xr, box, (r) => [
+      [fmtMD(P(r.date)), 'ck-tip-h'],
+      [`12개월 ${fmtVal(r.haz_tail, '%')} · 3개월 ${fmtVal(r.haz_trend, '%')}`],
+      [`${r.stage}단계 · 점등 ${r.n_firing}개`, 'ck-muted'],
+    ]);
+  });
+})();
+</script>
+</body>
+</html>

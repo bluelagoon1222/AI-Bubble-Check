@@ -1,0 +1,38 @@
+name: update-cockpit
+
+on:
+  schedule:
+    - cron: '0 23 * * 1-5'   # 08:00 KST 화~토, 미국 장 마감 뒤
+    - cron: '30 2 * * 2-6'   # 11:30 KST 예비 실행 (예약 실행이 밀리거나 빠진 날 대비)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Seoul   # GPU 임대료 일일 기록의 날짜를 한국 날짜로 맞춘다
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: calculate
+        run: python -I scripts/update.py
+      - name: export for site
+        run: python -I scripts/export_site_data.py
+      - name: commit
+        run: |
+          git config user.name "cockpit-bot"
+          git config user.email "actions@github.com"
+          git add data scripts/state.json
+          git diff --cached --quiet || git commit -m "data update $(date +%F)"
+          git pull --rebase -q || true
+          git push
