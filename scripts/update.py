@@ -12,6 +12,7 @@
 """
 import concurrent.futures as cf
 import datetime as dt
+import gzip
 import json
 import math
 import os
@@ -137,18 +138,37 @@ def yahoo_daily(sym, rng="3y", period1=None):
             ts = res.get("timestamp") or []
             close = res["indicators"]["quote"][0]["close"]
             adj = (res["indicators"].get("adjclose") or [{}])[0].get("adjclose")
-            vals = adj if adj and len(adj) == len(ts) else close
+            if adj and len(adj) == len(ts):
+                # 장이 끝나고 몇 시간(미국 시간 자정 무렵까지)은 마지막 날의 수정주가가 비어 있다.
+                # 마지막 날의 수정주가는 그날 종가와 같으므로, 끝쪽의 빈 칸만 종가로 채운다.
+                vals = list(adj)
+                k = len(vals)
+                while k > 0 and (vals[k - 1] is None or not math.isfinite(vals[k - 1])):
+                    k -= 1
+                for i in range(k, len(vals)):
+                    vals[i] = close[i] if i < len(close) else None
+            else:
+                vals = close
             meta = res.get("meta", {})
             off = meta.get("gmtoffset", 0) or 0
             reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
             now = time.time()
-            if ts and reg.get("start") and reg.get("end") and reg["start"] <= now < reg["end"] and ts[-1] >= reg["start"]:
+            has_reg = bool(reg.get("start") and reg.get("end"))
+            in_session = has_reg and reg["start"] <= now < reg["end"]
+            if ts and in_session and ts[-1] >= reg["start"]:
                 ts, vals = ts[:-1], vals[:-1]          # 장중의 미완성 봉은 버린다
             out = {}
             for t, c in zip(ts, vals):
                 if c is None or not math.isfinite(c):
                     continue
                 out[dt.datetime.fromtimestamp(t + off, dt.timezone.utc).date()] = float(c)
+            # 일봉에 아직 안 들어온 마지막 거래일은 meta의 정규장 종가로 채운다 (장이 닫혀 있을 때만)
+            mt, mp = meta.get("regularMarketTime"), meta.get("regularMarketPrice")
+            if (out and has_reg and not in_session and isinstance(mt, (int, float))
+                    and isinstance(mp, (int, float)) and math.isfinite(mp) and mp > 0):
+                md = dt.datetime.fromtimestamp(mt + off, dt.timezone.utc).date()
+                if md > max(out):
+                    out[md] = float(mp)
             if out:
                 return out
             last = RuntimeError("빈 응답")
@@ -332,12 +352,33 @@ def mops_try(y, m):
         return None
 
 
+# FRED가 막는 요청 모양이 때때로 바뀐다 (2026-12-19부터 GitHub 서버의 기본 요청이 403).
+# 몇 가지를 차례로 시도하고, CSV가 아닌 응답(차단 안내 페이지)은 실패로 본다.
+FRED_HEADERS = (
+    {"User-Agent": "Mozilla/5.0 (compatible; data bot)", "Accept": "*/*", "Accept-Encoding": "gzip"},
+    {},
+)
+
+
 def fred(sid, years=3):
     start = (TODAY - dt.timedelta(days=365 * years + 40)).isoformat()
-    # FRED는 브라우저 흉내 User-Agent를 막아서 기본 값으로 요청한다
-    raw = http_get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={start}", headers={}, timeout=40, tries=2).decode("utf-8")
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={start}"
+    last = None
+    for h in FRED_HEADERS:
+        try:
+            raw = http_get(url, headers=h, timeout=40, tries=2)
+            if raw[:2] == b"\x1f\x8b":
+                raw = gzip.decompress(raw)
+            text = raw.decode("utf-8")
+            if sid not in text.split("\n", 1)[0]:
+                raise RuntimeError("CSV가 아닌 응답")
+            break
+        except Exception as e:  # noqa: BLE001
+            last = e
+    else:
+        raise last
     out = []
-    for line in raw.strip().splitlines()[1:]:
+    for line in text.strip().splitlines()[1:]:
         parts = line.split(",")
         if len(parts) >= 2 and parts[1] not in (".", ""):
             out.append((dt.date.fromisoformat(parts[0]), float(parts[1])))
@@ -808,7 +849,7 @@ def macro_rows(errors):
             "ICSA": None, "SAHMREALTIME": None, "NFCI": None, "DTWEXBGS": None, "PCEC96": None, "CPIAUCSL": None,
             "GDPNOW": None}
     log("FRED 받는 중")
-    with cf.ThreadPoolExecutor(max_workers=7) as ex:
+    with cf.ThreadPoolExecutor(max_workers=3) as ex:
         futs = {ex.submit(fred, sid): sid for sid in defs}
         for fu in cf.as_completed(futs):
             try:
