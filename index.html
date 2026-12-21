@@ -5,156 +5,304 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI 거품 경고등</title>
 <meta name="description" content="AI 관련주 약세가 번지는지 경고등 10개로 확인하고, 반도체지수가 35% 넘게 빠질 확률을 추정하는 페이지">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <style>
-:root{--bg:#f4f6fa;--card:#ffffff;--card2:#f7f9fc;--line:#e2e7ef;--tx:#18202e;--sub:#5d6880;--acc:#e8720c;--bd:#cfd6e2;
---color-fg:var(--tx);--color-fg-muted:var(--sub);--color-bg:var(--bg);--color-panel:var(--card);--color-border-line:var(--line);
---color-ok:#12865a;--color-warn:#d99a06;--color-bad:#d92d2d;
---font-anthropic-sans:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",Pretendard,sans-serif;--font-anthropic-serif:var(--font-anthropic-sans);
---cds-font-size-caption:14px;--cds-font-size-body:16px;--cds-font-size-heading:19px;--cds-font-size-title:28px;--cds-font-weight-medium:700;
---cds-gap-xs:4px;--cds-gap-sm:8px;--cds-gap-md:12px;--cds-gap-lg:16px;--cds-gap-xl:28px;
---cds-pad-xs:4px;--cds-pad-sm:8px;--cds-pad-md:12px;--cds-pad-lg:16px;--cds-pad-xl:24px;--cds-radius:12px;
---cds-chart-grid:#e8ecf2;--cds-text-secondary:#5d6880;--cds-chart-reference:#8792a6;--cds-chart-status-critical:#d92d2d;
---cds-surface-popover:#fff;--cds-border:#cfd6e2;--cds-shadow-popover:0 6px 18px rgba(24,32,46,.14)}
-html{color-scheme:light;-webkit-text-size-adjust:100%}
+/* SJ Market Desk 공통 색 (다른 도구들과 같은 값) */
+:root{
+  --orange:#F37321;--orange-soft:#FDE6D5;--orange-ink:#A3460B;
+  --navy:#0B2D5B;--navy-soft:#DCE5F2;--ink:#1B2230;--sub:#5B6475;--line:#E3E6EB;--band:#F4F6F9;
+  --bad:#D92D20;--bad-soft:#FDEDEB;--bad-line:#F2C4BF;
+  --warn:#F37321;--warn-soft:#FFF4EC;--warn-line:#F7D3B8;
+  --ok:#1F7A5A;--ok-soft:#E7F4EE;--muted:#8A94A6;
+  --font:"Nanum Gothic","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  /* 그리기 코드가 쓰는 이름 */
+  --color-bad:var(--bad);--color-warn:var(--warn);--color-ok:var(--ok);--color-fg:var(--ink);--color-fg-muted:var(--sub);
+  --color-panel:#fff;--color-bg:#fff;--color-border-line:var(--line);
+  --cds-chart-grid:#E9EDF2;--cds-text-secondary:var(--sub);--cds-chart-reference:#8A94A6;--cds-chart-status-critical:var(--bad);
+  --cds-surface-popover:#fff;--cds-border:#D5DBE3;--cds-shadow-popover:0 6px 18px rgba(11,45,91,.14);
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--font-anthropic-sans);font-size:16px;line-height:1.5}
-a{color:var(--acc);text-decoration:none}
-a:hover{text-decoration:underline}
-.top{padding:44px 24px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px}
-.top h1{margin:2px 0 4px;font-size:30px;letter-spacing:.5px;line-height:1.15}
-.sub{color:var(--sub);font-size:15px;word-break:keep-all}
-.tags{color:var(--acc);font-size:14px;margin-top:4px;word-break:keep-all}
-.tags span{white-space:nowrap}
-#upd.is-stale{color:var(--color-bad);font-weight:700}
-main{padding:20px 24px 8px;max-width:1240px;margin:auto}
-.foot{max-width:1240px;margin:auto;padding:8px 24px 36px;color:var(--sub);font-size:13.5px;line-height:1.6;word-break:keep-all}
-.foot p{margin:0 0 4px}
-.dash-skeleton{color:transparent!important;background:linear-gradient(90deg,#e9edf3 0%,#f4f6fa 50%,#e9edf3 100%);background-size:200% 100%;animation:ck-sk 1.3s ease-in-out infinite;border-radius:4px}
+html{color-scheme:light;-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+html,body{margin:0;background:var(--band);color:var(--ink);font-family:var(--font);font-size:16.5px;line-height:1.6;word-break:keep-all;overflow-wrap:break-word}
+a{color:var(--navy)}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+
+/* 머리말: 다른 도구들과 같은 남색 띠 + 주황 밑줄 */
+header.top{background:var(--navy);color:#fff;padding:30px 0 24px;border-bottom:4px solid var(--orange)}
+#back{margin:0 0 6px;font-size:14px}
+#back a{color:#C9D6EA;text-decoration:none}
+#back a:hover{color:#fff;text-decoration:underline}
+header.top h1{margin:0;font-size:32px;font-weight:800;letter-spacing:-.5px;line-height:1.3}
+header.top h1 .en{font-size:17px;font-weight:700;color:var(--orange);letter-spacing:0;margin-left:4px;white-space:nowrap}
+header.top p{margin:6px 0 0;font-size:17px;color:#C9D6EA;max-width:820px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:14px;font-size:15px;color:#C9D6EA}
+.meta b{color:#fff;font-weight:700}
+.meta b.is-stale{color:#FFB3A7}
+
+main{padding:22px 0 8px}
+.ck{display:grid;gap:18px}
+.ck h2,.ck h3,.ck h4,.ck p,.ck ol{margin:0}
+
+/* 상자 */
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:0 1px 3px rgba(11,45,91,.05);min-width:0}
+.ph{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.ph h2{font-size:22px;font-weight:800;color:var(--navy);letter-spacing:-.3px;line-height:1.3}
+.ph h2::before{content:"";display:inline-block;width:5px;height:20px;margin-right:9px;border-radius:3px;background:var(--orange);vertical-align:-3px}
+.lead{margin:6px 0 16px !important;color:var(--sub);font-size:15.5px;line-height:1.6;max-width:900px}
+.ck-muted,.ck-small,.ck-asof{color:var(--sub);font-size:14px;line-height:1.55}
+.ck-row2{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+
+/* 오늘의 결론 */
+.hero{display:grid;gap:14px}
+.kpis{display:grid;gap:14px;grid-template-columns:1.2fr 1fr 1fr}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;background:#fff;min-width:0}
+.kpi-h{font-size:15px;font-weight:800;color:var(--sub)}
+.kpi-v{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;line-height:1.15}
+.kpi-v .big{font-size:44px;font-weight:800;letter-spacing:-1px}
+.kpi-v .unit{font-size:18px;font-weight:800;color:var(--sub)}
+.kpi-v .name{font-size:28px;font-weight:800}
+.kpi-s{font-size:14.5px;color:var(--sub)}
+.kpi-s b{color:var(--ink);font-weight:800}
+.kpi-stage{border-width:2px}
+#overview[data-stage="0"] .kpi-stage{border-color:var(--ok);background:var(--ok-soft)}
+#overview[data-stage="0"] .kpi-stage .name{color:var(--ok)}
+#overview[data-stage="1"] .kpi-stage,#overview[data-stage="2"] .kpi-stage{border-color:var(--warn);background:var(--warn-soft)}
+#overview[data-stage="1"] .kpi-stage .name,#overview[data-stage="2"] .kpi-stage .name{color:var(--orange-ink)}
+#overview[data-stage="3"] .kpi-stage,#overview[data-stage="4"] .kpi-stage{border-color:var(--bad);background:var(--bad-soft)}
+#overview[data-stage="3"] .kpi-stage .name,#overview[data-stage="4"] .kpi-stage .name{color:var(--bad)}
+.meter{list-style:none;padding:0;margin:8px 0 0 !important;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.meter li{position:relative;padding-top:13px;text-align:center;font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+.meter li::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;border-radius:4px;background:#E1E5EB}
+.meter li[data-stage="0"]{--c:#3FA37E}.meter li[data-stage="1"]{--c:#F6A55E}.meter li[data-stage="2"]{--c:#F37321}
+.meter li[data-stage="3"]{--c:#E4572E}.meter li[data-stage="4"]{--c:#D92D20}
+.meter li.is-past::before,.meter li.is-now::before{background:var(--c)}
+.meter li.is-now{color:var(--ink);font-weight:800}
+.dots{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.dot{display:inline-block;min-width:40px;padding:3px 6px;border:1px solid transparent;border-radius:6px;background:#EEF1F5;color:var(--muted);font-size:12.5px;font-weight:800;text-align:center;text-decoration:none}
+.dot.is-firing{background:var(--bad);color:#fff}
+.dot.is-watch{background:var(--warn);color:#fff}
+.dot.is-quiet{background:var(--ok-soft);color:var(--ok)}
+.dot.is-pending{background:#fff;border:1px dashed #C5CCD6}
+.dot:hover{box-shadow:0 0 0 2px var(--navy-soft)}
+.cmp{display:grid;gap:6px;margin-top:4px}
+.cmp-row{display:grid;grid-template-columns:30px minmax(0,1fr) 54px;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+.cmp-track{height:10px;border-radius:5px;background:#EEF1F5;overflow:hidden}
+.cmp-track i{display:block;height:100%;border-radius:5px;background:var(--bad)}
+.cmp-row.base .cmp-track i{background:#AEB6C2}
+.cmp-row b{text-align:right;color:var(--ink);font-weight:800}
+.ck-lede{border-left:4px solid var(--orange);background:var(--band);padding:12px 16px;border-radius:0 10px 10px 0;font-size:16.5px;line-height:1.65}
+.ck-lede b{font-weight:800}
+
+/* 위험 단계 */
+.ck-ladder{list-style:none;padding:0;display:grid;gap:6px}
+.ck-rung{display:grid;grid-template-columns:30px 92px minmax(0,1fr);gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:10px;color:var(--sub);background:#fff}
+.ck-rung-n{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#EEF1F5;color:var(--sub);font-size:15px;font-weight:800}
+.ck-rung-name{font-size:16px;font-weight:800;color:var(--ink);white-space:nowrap}
+.ck-rung-cond{font-size:14px;line-height:1.45}
+.ck-rung.is-past .ck-rung-n{background:var(--navy-soft);color:var(--navy)}
+.ck-rung.is-now{border-width:2px;padding:8px 11px;color:var(--ink)}
+.ck-rung.is-now .ck-rung-n{color:#fff}
+.ck-rung.is-now .ck-rung-name::after{content:"지금";display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:11.5px;vertical-align:2px}
+.ck-rung.is-now[data-stage="0"]{border-color:var(--ok);background:var(--ok-soft)}
+.ck-rung.is-now[data-stage="0"] .ck-rung-n{background:var(--ok)}
+.ck-rung.is-now[data-stage="1"],.ck-rung.is-now[data-stage="2"]{border-color:var(--warn);background:var(--warn-soft)}
+.ck-rung.is-now[data-stage="1"] .ck-rung-n,.ck-rung.is-now[data-stage="2"] .ck-rung-n{background:var(--warn)}
+.ck-rung.is-now[data-stage="3"],.ck-rung.is-now[data-stage="4"]{border-color:var(--bad);background:var(--bad-soft)}
+.ck-rung.is-now[data-stage="3"] .ck-rung-n,.ck-rung.is-now[data-stage="4"] .ck-rung-n{background:var(--bad)}
+
+/* 급락 확률 */
+.ck-haz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ck-haz-item{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;min-width:0}
+.ck-haz-item.is-main{border-color:var(--bad-line);background:var(--bad-soft)}
+.ck-haz-h{font-size:14px;font-weight:800;color:var(--sub)}
+.ck-big{font-size:30px;font-weight:800;line-height:1.25;letter-spacing:-.5px}
+.ck-foot-note{margin-top:12px !important}
+
+/* 경고등 */
+.st-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-left:auto;font-size:13.5px;color:var(--sub)}
+.st-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.st-legend .f{background:var(--bad)}.st-legend .w{background:var(--warn)}.st-legend .q{background:var(--ok)}
+.st-legend .p{background:#fff;border:1px dashed #9AA3B2}
+.ck-tier + .ck-tier{margin-top:18px;padding-top:16px;border-top:1px dashed var(--line)}
+.ck-tier > h3{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 10px !important;font-size:17.5px;font-weight:800;color:var(--navy)}
+.ck-tier > h3 .t-sub{font-size:14.5px;font-weight:400;color:var(--sub)}
+.tcount{display:flex;gap:6px;margin-left:auto}
+.tcount span{padding:2px 10px;border-radius:999px;font-size:13px;font-weight:800}
+.tcount .f{background:var(--bad);color:#fff}.tcount .w{background:var(--warn);color:#fff}.tcount .q{background:var(--ok-soft);color:var(--ok)}
+.ck-tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}
+.ck-mtiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr))}
+.ck-tile,.ck-mtile{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 16px 12px 19px;background:#fff;border:1px solid var(--line);border-radius:12px;min-width:0;overflow:hidden;scroll-margin-top:16px}
+.ck-tile::before,.ck-mtile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--line)}
+.ck-tile.is-firing,.ck-mtile.is-firing{background:var(--bad-soft);border-color:var(--bad-line)}
+.ck-tile.is-firing::before,.ck-mtile.is-firing::before{background:var(--bad)}
+.ck-tile.is-watch,.ck-mtile.is-watch{background:var(--warn-soft);border-color:var(--warn-line)}
+.ck-tile.is-watch::before,.ck-mtile.is-watch::before{background:var(--warn)}
+.ck-tile.is-quiet::before,.ck-mtile.is-quiet::before{background:var(--ok)}
+.ck-tile.is-pending,.ck-mtile.is-pending{border-style:dashed;background:#FAFBFC}
+.ck-tile.is-pending::before,.ck-mtile.is-pending::before{background:transparent}
+.ck-tile.is-error,.ck-mtile.is-error{border-style:dotted;background:#FAFBFC}
+.ck-tile:target{box-shadow:0 0 0 3px var(--navy-soft)}
+.ck-tile-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ck-code{font-size:13px;font-weight:800;color:var(--sub);letter-spacing:.3px}
+.ck-chip{flex:none;padding:2px 10px;border-radius:999px;background:#EEF1F5;color:var(--sub);font-size:13px;font-weight:800;white-space:nowrap}
+.ck-chip.is-firing{background:var(--bad);color:#fff}
+.ck-chip.is-watch{background:var(--warn);color:#fff}
+.ck-chip.is-quiet{background:var(--ok-soft);color:var(--ok)}
+.ck-chip.is-pending{background:#fff;border:1px dashed #C5CCD6;color:var(--muted)}
+.ck-tile-name{font-size:17px;font-weight:800;color:var(--ink);line-height:1.35}
+.ck-mtile .ck-tile-name{font-size:16px}
+.ck-tile-what{font-size:14px;color:var(--sub);line-height:1.5}
+.ck-tile-val{font-size:27px;font-weight:800;line-height:1.2;letter-spacing:-.5px;overflow-wrap:anywhere}
+.ck-mval{font-size:22px;font-weight:800;line-height:1.25}
+.is-firing > .ck-tile-val,.is-firing > .ck-mval{color:var(--bad)}
+.is-watch > .ck-tile-val,.is-watch > .ck-mval{color:var(--orange-ink)}
+.ck-tile-thr{font-size:13.5px;line-height:1.45;color:var(--ink);background:rgba(244,246,249,.9);border-radius:6px;padding:4px 8px}
+.ck-tile-note{font-size:13.5px;color:var(--sub);line-height:1.45}
+.ck-tile-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:auto !important;padding-top:8px;border-top:1px dashed var(--line);font-size:13px;color:var(--sub)}
+.ck-tag{padding:0 6px;border:1px solid var(--line);border-radius:4px;background:#fff}
+
+/* 거시 */
+.ck-quad{display:grid;gap:4px;margin-bottom:14px;padding:14px 18px;border:1px solid var(--navy-soft);border-radius:12px;background:#F3F7FC}
+.ck-quad h3{font-size:14.5px;font-weight:800;color:var(--sub)}
+.ck-quad-name{font-size:20px;font-weight:800;color:var(--navy)}
+
+/* 차트 */
+.ck-chartbox{display:grid;gap:8px;align-content:start;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.ck-chartbox h3{font-size:16px;font-weight:800;color:var(--ink)}
+.ck-chart{position:relative;min-height:210px}
+.ck-chart svg{display:block;max-width:100%;height:auto}
+.ck-axis text{fill:var(--sub);font-size:13px;font-family:var(--font)}
+.ck-tip{position:absolute;z-index:2;pointer-events:none;min-width:150px;max-width:240px;padding:8px 12px;background:#fff;border:1px solid var(--cds-border);border-radius:10px;box-shadow:var(--cds-shadow-popover);font-size:14px;line-height:1.5}
+.ck-tip-h{font-weight:800;color:var(--navy)}
+.ck-tip .ck-muted{color:var(--sub)}
+.ck-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13.5px;color:var(--sub)}
+.ck-key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.ck-key-bad{background:var(--bad)}
+.ck-key-warn{background:var(--warn);opacity:.6}
+.ck-key-line{height:2px;vertical-align:3px;background:var(--bad)}
+.ck-key-ref{height:0;border-top:2px dashed var(--cds-chart-reference);vertical-align:3px}
+
+/* 표 (다른 도구들처럼 남색 윗줄 + 회색 머리칸) */
+.ck-tablewrap{overflow-x:auto;container-type:inline-size;border-top:2px solid var(--navy)}
+.ck-data{min-height:140px}
+.ck-table{width:100%;border-collapse:collapse;font-size:15.5px;font-variant-numeric:tabular-nums}
+.ck-table th{padding:10px;border-bottom:1px solid var(--line);background:var(--band);color:var(--sub);font-size:14px;font-weight:700;text-align:left;white-space:nowrap}
+.ck-table td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.ck-table tbody tr:hover{background:#FFF8F2}
+.ck-table .ck-num,.ck-table th.ck-num{text-align:right;white-space:nowrap}
+.ck-bar{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px}
+.ck-track{display:inline-flex;justify-content:flex-end;flex:none;width:90px;height:10px;border-radius:5px;background:#F1F3F6;overflow:hidden}
+.ck-track i{display:block;height:100%;min-width:2px;border-radius:5px;background:var(--bad)}
+.ck-nowrap{white-space:nowrap}
+@container (max-width:520px){
+  .ck-track{width:24px}.ck-wide{display:none}
+  .ck-table{font-size:14.5px}
+  .ck-table th,.ck-table td{padding:9px 6px}
+  .ck-bar{gap:5px}
+}
+.ck-chg.is-firing{color:var(--bad);font-weight:800}
+.more-btn{display:block;margin:12px auto 0;padding:8px 18px;border:1.5px solid var(--line);border-radius:999px;background:#fff;color:var(--navy);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer}
+.more-btn:hover{border-color:var(--orange);background:#FFF8F2}
+.more-btn[hidden]{display:none}
+.ck-rules td:first-child{white-space:nowrap;font-weight:800}
+
+/* 계산 방법 */
+.ck-notes{padding:4px 24px;background:#fff;border:1px solid var(--line);border-radius:14px}
+.ck-notes summary{display:flex;align-items:center;min-height:52px;cursor:pointer;font-size:17px;font-weight:800;color:var(--navy);list-style:none}
+.ck-notes summary::-webkit-details-marker{display:none}
+.ck-notes summary::after{content:"펼치기 ▾";margin-left:auto;font-size:14px;font-weight:700;color:var(--sub)}
+.ck-notes[open] summary::after{content:"접기 ▴"}
+.ck-notes[open] summary{margin-bottom:12px;border-bottom:1px solid var(--line)}
+.ck-notes-body{display:grid;gap:10px;padding-bottom:18px;font-size:15px;line-height:1.7;color:var(--sub)}
+.ck-notes-body b{color:var(--ink);font-weight:800}
+.ck-notes-body a{font-weight:700}
+
+footer.foot{margin-top:26px;padding:22px 0 40px;border-top:1px solid var(--line);background:#fff;font-size:14px;line-height:1.7;color:var(--sub)}
+footer.foot p{margin:0 0 4px}
+#errs{color:var(--orange-ink)}
+
+.dash-skeleton{color:transparent!important;background:linear-gradient(90deg,#E9EDF3 0%,#F4F6FA 50%,#E9EDF3 100%);background-size:200% 100%;animation:ck-sk 1.3s ease-in-out infinite;border-radius:4px}
 @keyframes ck-sk{0%{background-position:100% 0}100%{background-position:-100% 0}}
 @media (prefers-reduced-motion:reduce){.dash-skeleton{animation:none}}
-.ck { display: grid; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); word-break: keep-all; overflow-wrap: break-word; }
-.ck h1, .ck h2, .ck h3, .ck h4, .ck p, .ck ol { margin: 0; }
-.ck-head { display: grid; gap: var(--cds-gap-sm); }
-.ck-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.15; }
-.ck-lede { font-size: var(--cds-font-size-heading); line-height: 1.5; max-width: 62ch; }
-.ck-lede b { font-weight: var(--cds-font-weight-medium, 500); font-variant-numeric: tabular-nums; }
-.ck-asof, .ck-muted, .ck-small { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.5; }
-.ck-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); line-height: 1.55; max-width: 72ch; }
-.ck-sec { display: grid; gap: var(--cds-gap-md); min-width: 0; }
-.ck-sec > h2, .ck-card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium, 500); }
-.ck-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-md); align-content: start; min-width: 0; }
-.ck-card h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium, 500); }
-.ck-row2 { display: grid; gap: var(--cds-gap-lg); grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
-.ck-ladder { list-style: none; padding: 0; display: grid; gap: var(--cds-gap-xs); }
-.ck-rung { display: grid; grid-template-columns: 1.6rem 3.2rem minmax(0, 1fr); gap: var(--cds-gap-sm); align-items: baseline; padding: var(--cds-pad-sm) var(--cds-pad-md); border: 1px solid transparent; border-radius: var(--cds-radius); color: var(--color-fg-muted); }
-.ck-rung-n { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; }
-.ck-rung-name { font-weight: var(--cds-font-weight-medium, 500); }
-.ck-rung-cond { font-size: var(--cds-font-size-caption); line-height: 1.45; }
-.ck-rung.is-past { color: var(--color-fg); }
-.ck-rung.is-now { color: var(--color-fg); border-color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 12%, transparent); }
-.ck-rung.is-now[data-stage="1"], .ck-rung.is-now[data-stage="2"] { border-color: var(--color-warn); background: color-mix(in srgb, var(--color-warn) 14%, transparent); }
-.ck-rung.is-now[data-stage="3"], .ck-rung.is-now[data-stage="4"] { border-color: var(--color-bad); background: color-mix(in srgb, var(--color-bad) 12%, transparent); }
-.ck-haz { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cds-gap-md); }
-.ck-haz-item { display: grid; gap: 2px; align-content: start; }
-.ck-haz-h { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
-.ck-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.15; }
-.ck-tier { display: grid; gap: var(--cds-gap-sm); }
-.ck-tier > h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium, 500); }
-.ck-tier > h3 span { color: var(--color-fg-muted); font-weight: 400; }
-.ck-tiles { display: grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
-.ck-tile, .ck-mtile { position: relative; display: grid; gap: var(--cds-gap-xs); align-content: start; padding: var(--cds-pad-md); padding-top: calc(var(--cds-pad-md) + 4px); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); min-width: 0; overflow: hidden; }
-.ck-tile::before, .ck-mtile::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--color-border-line); }
-.ck-tile.is-firing, .ck-mtile.is-firing { border-color: color-mix(in srgb, var(--color-bad) 55%, var(--color-border-line)); }
-.ck-tile.is-firing::before, .ck-mtile.is-firing::before { background: var(--color-bad); }
-.ck-tile.is-watch::before, .ck-mtile.is-watch::before { background: var(--color-warn); }
-.ck-tile.is-quiet::before, .ck-mtile.is-quiet::before { background: var(--color-ok); }
-.ck-tile.is-pending, .ck-mtile.is-pending { border-style: dashed; background: transparent; }
-.ck-tile.is-pending::before, .ck-mtile.is-pending::before { background: transparent; }
-.ck-tile.is-error, .ck-mtile.is-error { border-style: dotted; background: transparent; }
-.ck-tile-top { display: flex; justify-content: space-between; align-items: center; gap: var(--cds-gap-sm); }
-.ck-code { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
-.ck-chip { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium, 500); padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--color-fg-muted) 14%, transparent); color: var(--color-fg-muted); white-space: nowrap; }
-.ck-chip.is-firing { background: var(--color-bad); color: var(--color-bg); }
-.ck-chip.is-watch { background: color-mix(in srgb, var(--color-warn) 24%, transparent); color: var(--color-fg); }
-.ck-chip.is-quiet { background: color-mix(in srgb, var(--color-ok) 16%, transparent); color: var(--color-fg); }
-.ck-tile-name { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium, 500); }
-.ck-tile-what { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.45; }
-.ck-tile-val { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.2; overflow-wrap: anywhere; }
-.ck-tile-thr { font-size: var(--cds-font-size-caption); line-height: 1.45; }
-.ck-tile-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.45; }
-.ck-tile-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-xs) var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
-.ck-tag { border: 1px solid var(--color-border-line); border-radius: 4px; padding: 0 6px; }
-.ck-mtiles { display: grid; gap: var(--cds-gap-sm); grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
-.ck-mval { font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; }
-.ck-quad-name { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); }
-.ck-chart { position: relative; min-height: 210px; }
-.ck-chart svg { display: block; max-width: 100%; height: auto; }
-.ck-axis text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
-.ck-tip { position: absolute; z-index: 2; pointer-events: none; min-width: 150px; max-width: 230px; padding: var(--cds-pad-sm) var(--cds-pad-md); background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); font-size: var(--cds-font-size-caption); line-height: 1.5; }
-.ck-tip-h { font-weight: var(--cds-font-weight-medium, 500); }
-.ck-tip .ck-muted { color: var(--cds-text-secondary); }
-.ck-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
-.ck-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
-.ck-key-bad { background: var(--color-bad); }
-.ck-key-warn { background: var(--color-warn); opacity: 0.6; }
-.ck-key-line { height: 2px; vertical-align: 3px; background: var(--color-bad); }
-.ck-key-ref { height: 0; border-top: 2px dashed var(--cds-chart-reference, var(--color-fg-muted)); vertical-align: 3px; }
-.ck-tablewrap { overflow-x: auto; container-type: inline-size; }
-.ck-data { min-height: 140px; }
-.ck-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
-.ck-table th { text-align: left; font-weight: var(--cds-font-weight-medium, 500); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
-.ck-table td { padding: var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
-.ck-table .ck-num { text-align: right; white-space: nowrap; }
-.ck-table th.ck-num { text-align: right; }
-.ck-bar { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--cds-gap-sm); }
-.ck-track { display: inline-flex; justify-content: flex-end; flex: none; width: 80px; height: 8px; }
-.ck-track i { display: block; height: 100%; border-radius: 2px; background: var(--cds-chart-status-critical, var(--color-bad)); min-width: 2px; }
-.ck-nowrap { white-space: nowrap; }
-@container (max-width: 520px) { .ck-track { width: 40px; } .ck-wide { display: none; } }
-.ck-chg.is-firing { color: var(--color-bad); font-weight: var(--cds-font-weight-medium, 500); }
-.ck-rules td:first-child { white-space: nowrap; font-weight: var(--cds-font-weight-medium, 500); }
-.ck-notes { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); }
-.ck-notes summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: var(--cds-font-weight-medium, 500); }
-.ck-notes-body { display: grid; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-body); color: var(--color-fg-muted); line-height: 1.6; max-width: 76ch; }
-.ck-notes-body b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium, 500); }
 
-/* 허브 사이트 모양에 맞춘 덧씌우기 */
-.ck-big, .ck-tile-val, .ck-rung-n { font-weight: 800; }
-.ck-quad-name { font-weight: 700; }
-.ck-axis text { font-size: 13px; }
-.ck-tip { font-size: 14.5px; }
-.ck-notes-body a { font-weight: 700; }
-@media (max-width: 640px) {
-  .top { padding: 44px 14px 12px; }
-  .top h1 { font-size: 25px; }
-  main { padding: 14px 14px 6px; }
-  .foot { padding: 8px 14px 30px; }
-  .ck-axis text { font-size: 11.5px; }
+/* 좁은 화면에서는 왼쪽 위 의견 버튼 자리를 비운다 */
+@media (max-width:1240px){header.top{padding-top:46px}}
+@media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}.kpi-stage{grid-column:1/-1}}
+@media (max-width:640px){
+  .wrap{padding:0 14px}
+  header.top{padding-bottom:20px}
+  header.top h1{font-size:26px}
+  header.top h1 .en{display:block;margin:2px 0 0;font-size:15px;white-space:normal}
+  header.top p{font-size:15.5px}
+  .meta{gap:4px 14px;font-size:14px}
+  main{padding:14px 0 6px}
+  .ck{gap:14px}
+  .panel{padding:16px 14px;border-radius:12px}
+  .ph h2{font-size:20px}
+  .kpis{grid-template-columns:1fr}
+  .kpi-v .big{font-size:38px}
+  .ck-haz{gap:6px}
+  .ck-haz-item{padding:10px}
+  .ck-big{font-size:22px}
+  .ck-rung{grid-template-columns:28px 84px minmax(0,1fr);gap:8px;padding:8px 10px}
+  .st-legend{margin-left:0}
+  .ck-notes{padding:4px 14px}
+  .ck-axis text{font-size:11.5px}
 }
 </style>
 </head>
 <body>
 <header class="top">
-  <div>
-    <div class="sub" id="back"><a href="https://bluelagoon1222.github.io/" target="_top">← SJ Market Desk</a></div>
-    <h1>AI 거품 경고등</h1>
-    <div class="sub">AI 관련주 약세가 번지는지 경고등 10개로 보고, 반도체지수가 35% 넘게 빠질 확률을 추정해요</div>
-    <div class="tags"><span>#AI거품</span> <span>#반도체급락</span> <span>#엔비디아</span> <span>#빅테크</span> <span>#네오클라우드</span> <span>#GPU임대료</span> <span>#하이일드</span></div>
+  <div class="wrap">
+    <div id="back"><a href="https://bluelagoon1222.github.io/" target="_top">← SJ Market Desk</a></div>
+    <h1>AI 거품 경고등 <span class="en">(AI 관련주 위험 신호 점검)</span></h1>
+    <p>AI 관련주 약세가 번지는지 경고등 10개로 보고, 반도체지수가 35% 넘게 빠질 확률을 추정해요</p>
+    <div class="meta">
+      <span>데이터 갱신 <b id="upd">불러오는 중…</b></span>
+      <span>기준 <b>미국 장 마감 <span data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=sum_asof">—</span></b></span>
+      <span>출처 <b>Yahoo Finance · SEC EDGAR · FRED · OpenRouter · Vast.ai · 대만 MOPS</b></span>
+      <span class="today-visits" hidden>오늘 —명</span>
+    </div>
   </div>
-  <div class="sub" id="upd">데이터 불러오는 중…</div>
 </header>
 <main>
+<div class="wrap">
 <div class="ck" lang="ko">
-  <section class="ck-head" id="overview">
+  <section class="panel hero" id="overview">
+    <div class="kpis">
+      <div class="kpi kpi-stage">
+        <div class="kpi-h">지금 위험 단계</div>
+        <div class="kpi-v"><b class="big dash-skeleton" data-draw="val" data-nounit data-source="cockpit" data-field="value" data-where="id=sum_stage">—</b><span class="unit">단계</span><b class="name dash-skeleton" data-draw="txt" data-source="cockpit" data-field="name" data-where="id=sum_stage">—</b></div>
+        <ol class="meter" aria-label="위험 단계 0부터 4까지">
+          <li data-stage="0">0 잠복</li><li data-stage="1">1 균열</li><li data-stage="2">2 확산</li><li data-stage="3">3 전이</li><li data-stage="4">4 붕괴</li>
+        </ol>
+      </div>
+      <div class="kpi">
+        <div class="kpi-h">켜진 경고등</div>
+        <div class="kpi-v"><b class="big dash-skeleton" data-draw="val" data-nounit data-source="cockpit" data-field="value" data-where="id=sum_firing">—</b><span class="unit">/ 10개 점등</span></div>
+        <div class="kpi-s">주의 <b class="dash-skeleton" data-draw="val" data-nounit data-source="cockpit" data-field="value" data-where="id=sum_watch">—</b>개 · 칸을 누르면 그 경고등으로 가요</div>
+        <div class="dots" data-draw="dots" data-source="cockpit"></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-h">반도체지수 35% 급락 확률</div>
+        <div class="kpi-v"><b class="big dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=haz_tail">—</b><span class="unit">12개월 안</span></div>
+        <div class="kpi-s">평소 <b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value2" data-where="id=haz_tail">—</b>의 <b class="dash-skeleton" data-draw="ratio" data-source="cockpit" data-where="id=haz_tail">—</b>배</div>
+        <div class="cmp" data-draw="cmp" data-source="cockpit" data-where="id=haz_tail"></div>
+      </div>
+    </div>
     <p class="ck-lede">경고등 10개 중 <b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=sum_firing">—</b>개가 점등, <b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=sum_watch">—</b>개가 주의예요. 위험 단계는 <b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=sum_stage">—</b>단계 ‘<b class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="name" data-where="id=sum_stage">—</b>’이고, 반도체지수가 12개월 안에 35% 넘게 빠질 확률 추정치는 <b class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=haz_tail">—</b>(평소 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value2" data-where="id=haz_tail">—</span>)예요.</p>
-    <p class="ck-asof">미국 장 마감 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=sum_asof">—</span> 기준 · <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=sum_asof">—</span> · 평일 아침마다 다시 계산해요.</p>
+    <p class="ck-asof">미국 장 마감 <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="asof" data-where="id=sum_asof">—</span> 기준 · <span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=sum_asof">—</span> · 화~토 아침마다 다시 계산해요.</p>
   </section>
 
   <div class="ck-row2">
-    <section class="ck-card" id="stage">
-      <h2>위험 단계</h2>
-      <p class="ck-sub">경고등이 몇 개 영역에서, 몇 개 켜졌는지로 정해요. 높을수록 약세가 AI 관련주 전체로 번지고 있다는 뜻이에요.</p>
+    <section class="panel" id="stage">
+      <div class="ph"><h2>위험 단계</h2></div>
+      <p class="lead">경고등이 몇 개 영역에서, 몇 개 켜졌는지로 정해요. 높을수록 약세가 AI 관련주 전체로 번지고 있다는 뜻이에요.</p>
       <ol class="ck-ladder">
         <li class="ck-rung" data-stage="0"><span class="ck-rung-n">0</span><span class="ck-rung-name">잠복</span><span class="ck-rung-cond">점등된 경고등 없음 (주의는 있을 수 있음)</span></li>
         <li class="ck-rung" data-stage="1"><span class="ck-rung-n">1</span><span class="ck-rung-name">균열</span><span class="ck-rung-cond">한 영역에서 점등</span></li>
@@ -164,9 +312,9 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
       </ol>
     </section>
 
-    <section class="ck-card" id="hazard">
-      <h2>반도체지수 35% 급락 확률</h2>
-      <p class="ck-sub">이번 주 종가에서 35% 넘게 떨어질 확률 추정치예요. 1994년 이후 실제로 그런 급락이 뒤따른 주의 비율(평소)에, 켜진 경고등만큼 가중치를 곱했어요.</p>
+    <section class="panel" id="hazard">
+      <div class="ph"><h2>반도체지수 35% 급락 확률</h2></div>
+      <p class="lead">이번 주 종가에서 35% 넘게 떨어질 확률 추정치예요. 1994년 이후 실제로 그런 급락이 뒤따른 주의 비율(평소)에, 켜진 경고등만큼 가중치를 곱했어요.</p>
       <div class="ck-haz">
         <div class="ck-haz-item">
           <span class="ck-haz-h">3주 안</span>
@@ -180,23 +328,23 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
           <span class="ck-small">평소 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value2" data-where="id=haz_trend">—</span></span>
           <span class="ck-small">가중치 ×<span class="dash-skeleton" data-draw="val" data-nounit data-source="cockpit" data-field="value3" data-where="id=haz_trend">—</span></span>
         </div>
-        <div class="ck-haz-item">
+        <div class="ck-haz-item is-main">
           <span class="ck-haz-h">12개월 안</span>
           <b class="ck-big dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=haz_tail">—</b>
           <span class="ck-small">평소 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value2" data-where="id=haz_tail">—</span></span>
           <span class="ck-small">가중치 ×<span class="dash-skeleton" data-draw="val" data-nounit data-source="cockpit" data-field="value3" data-where="id=haz_tail">—</span></span>
         </div>
       </div>
-      <p class="ck-small">경고 점수 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=sum_score">—</span> · 취약도 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=par_F">—</span> (수동 입력, 50이 중립)</p>
+      <p class="ck-small ck-foot-note">경고 점수 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=sum_score">—</span> · 취약도 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=par_F">—</span> (수동 입력, 50이 중립)</p>
     </section>
   </div>
 
-  <section class="ck-sec" id="lights">
-    <h2>경고등 10개</h2>
-    <p class="ck-sub">점등은 기준을 넘었다는 뜻이고, 주의는 기준의 절반쯤 왔거나 최근 20거래일 안에 점등됐다는 뜻이에요. 점선 칸은 아직 판정할 수 없는 경고등이에요.</p>
+  <section class="panel ck-sec" id="lights">
+    <div class="ph"><h2>경고등 10개</h2><span class="st-legend" aria-hidden="true"><span><i class="f"></i>점등</span><span><i class="w"></i>주의</span><span><i class="q"></i>정상</span><span><i class="p"></i>대기</span></span></div>
+    <p class="lead">점등은 기준을 넘었다는 뜻이고, 주의는 기준의 절반쯤 왔거나 최근 20거래일 안에 점등됐다는 뜻이에요. 점선 칸은 아직 판정할 수 없는 경고등이에요.</p>
 
     <div class="ck-tier" id="tier-plumbing">
-      <h3>자금 배관 <span>돈줄이 막히는지</span></h3>
+      <h3>자금 배관 <span class="t-sub">돈줄이 막히는지</span><span class="tcount"></span></h3>
       <div class="ck-tiles">
         <article class="ck-tile" id="light-T1" data-id="T1">
           <div class="ck-tile-top"><span class="ck-code">T1</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=T1">—</span></div>
@@ -238,7 +386,7 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     </div>
 
     <div class="ck-tier" id="tier-unit">
-      <h3>단위 경제 <span>AI가 돈을 버는지</span></h3>
+      <h3>단위 경제 <span class="t-sub">AI가 돈을 버는지</span><span class="tcount"></span></h3>
       <div class="ck-tiles">
         <article class="ck-tile" id="light-U6" data-id="U6">
           <div class="ck-tile-top"><span class="ck-code">U6</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=U6">—</span></div>
@@ -279,7 +427,7 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     </div>
 
     <div class="ck-tier" id="tier-market">
-      <h3>시장 <span>가격이 무너지는지</span></h3>
+      <h3>시장 <span class="t-sub">가격이 무너지는지</span><span class="tcount"></span></h3>
       <div class="ck-tiles">
         <article class="ck-tile" id="light-M10" data-id="M10">
           <div class="ck-tile-top"><span class="ck-code">M10</span><span class="ck-chip dash-skeleton" data-draw="st" data-source="cockpit" data-field="status_ko" data-where="id=M10">—</span></div>
@@ -303,16 +451,16 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     </div>
   </section>
 
-  <section class="ck-sec" id="history">
-    <h2>지난 1년, 경고등이 켜진 흐름</h2>
-    <p class="ck-sub">과거 날짜는 그날 알 수 있었던 가격과 공시로 다시 계산했어요. 3거래일도 못 간 깜빡임은 앞의 상태로 메웠고, GPU 임대료는 기록을 시작한 날부터 들어가요.</p>
+  <section class="panel ck-sec" id="history">
+    <div class="ph"><h2>지난 1년, 경고등이 켜진 흐름</h2></div>
+    <p class="lead">과거 날짜는 그날 알 수 있었던 가격과 공시로 다시 계산했어요. 3거래일도 못 간 깜빡임은 앞의 상태로 메웠고, GPU 임대료는 기록을 시작한 날부터 들어가요.</p>
     <div class="ck-row2">
-      <div class="ck-card" id="hist-count">
+      <div class="ck-chartbox" id="hist-count">
         <h3>켜진 경고등 수</h3>
         <p class="ck-legend"><span><i class="ck-key ck-key-bad"></i>점등</span><span><i class="ck-key ck-key-warn"></i>주의</span></p>
         <div class="ck-chart dash-skeleton" data-draw="chart-count" data-source="cockpit"></div>
       </div>
-      <div class="ck-card" id="hist-haz">
+      <div class="ck-chartbox" id="hist-haz">
         <h3>12개월 급락 확률 추정</h3>
         <p class="ck-legend"><span><i class="ck-key ck-key-line"></i>추정치</span><span><i class="ck-key ck-key-ref"></i>평소</span></p>
         <div class="ck-chart dash-skeleton" data-draw="chart-haz" data-source="cockpit"></div>
@@ -320,9 +468,9 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     </div>
   </section>
 
-  <section class="ck-sec" id="groups">
-    <h2>그룹별 52주 고점 대비 하락</h2>
-    <p class="ck-sub">그룹 안 종목을 같은 비중으로 묶은 지수 기준이에요.</p>
+  <section class="panel ck-sec" id="groups">
+    <div class="ph"><h2>그룹별 52주 고점 대비 하락</h2></div>
+    <p class="lead">그룹 안 종목을 같은 비중으로 묶은 지수 기준이에요. 막대가 길수록 고점에서 많이 내려왔어요.</p>
     <div class="ck-tablewrap ck-data dash-skeleton">
       <table class="ck-table" data-source="cockpit" data-row-key="id">
         <thead><tr><th data-field="name">그룹</th><th class="ck-num" data-field="value">고점 대비</th><th class="ck-num" data-field="value2">1개월</th><th class="ck-num" data-field="value3">3개월</th><th class="ck-wide" data-field="note">종목</th></tr></thead>
@@ -331,10 +479,10 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     </div>
   </section>
 
-  <section class="ck-sec" id="macro">
-    <h2>거시 경고등</h2>
-    <p class="ck-sub">AI 경고등과 따로, 금리·달러·신용·고용 쪽 압력을 봐요. 위험 단계 계산에는 넣지 않아요.</p>
-    <div class="ck-card" id="quad">
+  <section class="panel ck-sec" id="macro">
+    <div class="ph"><h2>거시 경고등</h2></div>
+    <p class="lead">AI 경고등과 따로, 금리·달러·신용·고용 쪽 압력을 봐요. 위험 단계 계산에는 넣지 않아요.</p>
+    <div class="ck-quad" id="quad">
       <h3>성장·물가 국면</h3>
       <p class="ck-quad-name"><span class="dash-skeleton" data-draw="txt" data-source="cockpit" data-field="name" data-where="id=quad">—</span> <span class="ck-small">(4분면 중 <span class="dash-skeleton" data-draw="val" data-source="cockpit" data-field="value" data-where="id=quad">—</span>)</span></p>
       <p class="ck-small dash-skeleton" data-draw="txt" data-source="cockpit" data-field="note" data-where="id=quad">—</p>
@@ -414,20 +562,21 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     </div>
   </section>
 
-  <section class="ck-sec" id="changes">
-    <h2>최근 바뀐 것</h2>
-    <p class="ck-sub">경고등과 위험 단계가 바뀐 날이에요. 3거래일 넘게 이어진 변화만 적어요.</p>
+  <section class="panel ck-sec" id="changes">
+    <div class="ph"><h2>최근 바뀐 것</h2></div>
+    <p class="lead">경고등과 위험 단계가 바뀐 날이에요. 3거래일 넘게 이어진 변화만 적어요.</p>
     <div class="ck-tablewrap ck-data dash-skeleton">
       <table class="ck-table" data-source="cockpit" data-row-key="id">
         <thead><tr><th data-field="date">날짜</th><th data-field="code">코드</th><th data-field="name">항목</th><th data-field="note">변화</th></tr></thead>
         <tbody data-draw="changes"></tbody>
       </table>
     </div>
+    <button type="button" class="more-btn" id="changes-more" hidden>전체 보기</button>
   </section>
 
-  <section class="ck-sec" id="rules">
-    <h2>단계별 내 행동 규칙</h2>
-    <p class="ck-sub">단계별로 무엇을 할지는 아직 정하지 않았어요. 이 페이지는 투자 자문이 아니라 판단을 돕는 참고 자료예요.</p>
+  <section class="panel ck-sec" id="rules">
+    <div class="ph"><h2>단계별 내 행동 규칙</h2></div>
+    <p class="lead">단계별로 무엇을 할지는 아직 정하지 않았어요. 이 페이지는 투자 자문이 아니라 판단을 돕는 참고 자료예요.</p>
     <div class="ck-tablewrap">
       <table class="ck-table ck-rules">
         <thead><tr><th>단계</th><th>내 규칙</th></tr></thead>
@@ -454,12 +603,14 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     </div>
   </details>
 </div>
-
+</div>
 </main>
 <footer class="foot">
-  <p>투자 자문이 아니에요. 공개 데이터로 계산한 참고 자료이고, 단계별로 무엇을 할지는 직접 정하세요.</p>
-  <p>데이터: Yahoo Finance, FRED, SEC EDGAR, OpenRouter, Vast.ai, 대만 MOPS · 계산 코드: <a href="https://github.com/bluelagoon1222/AI-Bubble-Check">GitHub</a></p>
-  <p id="errs" hidden></p>
+  <div class="wrap">
+    <p>투자 자문이 아니에요. 공개 데이터로 계산한 참고 자료이고, 단계별로 무엇을 할지는 직접 정하세요.</p>
+    <p>데이터: Yahoo Finance, FRED, SEC EDGAR, OpenRouter, Vast.ai, 대만 MOPS · 계산 코드: <a href="https://github.com/bluelagoon1222/AI-Bubble-Check">GitHub</a></p>
+    <p id="errs" hidden></p>
+  </div>
 </footer>
 <script>
 /* 데이터 읽기와 다시 그리기: data/cockpit.json 하나를 읽어 페이지의 그리기 함수에 넘긴다 */
@@ -494,13 +645,13 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     const at = metaVal(meta, '계산 시각');
     const t = at ? new Date(at) : null;
     if (t && !isNaN(t)) {
-      const parts = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
-        .formatToParts(t).reduce((o, p) => ((o[p.type] = p.value), o), {});
+      // 다른 도구들과 같은 모양: 2026. 12. 21. 오전 07:58 (KST)
+      const s = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(t);
       const days = (Date.now() - t.getTime()) / 864e5;
-      upd.textContent = '마지막 계산 ' + parts.year + '-' + parts.month + '-' + parts.day + ' ' + parts.hour + ':' + parts.minute + ' (한국 시간)' + (days > 4 ? ' · ' + Math.floor(days) + '일 지난 값이에요' : '');
+      upd.textContent = s + ' (KST)' + (days > 4 ? ' · ' + Math.floor(days) + '일 지난 값' : '');
       upd.classList.toggle('is-stale', days > 4);
     } else {
-      upd.textContent = '';
+      upd.textContent = '—';
     }
     const e = metaVal(meta, '수집 오류');
     if (e && e !== '없음') {
@@ -520,7 +671,7 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
       console.error(e);
       state = { status: 'error', data: [], meta: null, message: String(e) };
       runAll();
-      upd.textContent = '데이터를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.';
+      upd.textContent = '불러오지 못했어요 (잠시 뒤 새로고침)';
       upd.classList.add('is-stale');
     });
 
@@ -538,7 +689,9 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
 (() => {
   const SRC = 'cockpit';
   const ST = ['firing', 'watch', 'quiet', 'pending', 'error'];
+  const LIGHTS = ['T1', 'T2', 'T3', 'T4', 'U6', 'U7', 'U8', 'U9', 'M10', 'M12'];
   const nf = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
+  const nf1 = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
   const hasD3 = typeof d3 !== 'undefined';
   const P = hasD3 ? d3.utcParse('%Y-%m-%d') : null;
   const fmtMD = hasD3 ? d3.utcFormat('%Y년 %-m월 %-d일') : null;
@@ -605,6 +758,55 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     ST.forEach((s) => el.classList.toggle('is-' + s, !!r && r.status === s));
   });
 
+  // 맨 위 '켜진 경고등' 상자의 작은 칸 10개 (누르면 그 경고등으로)
+  dash.draw('dots', (el) => {
+    const m = idx();
+    if (!m) { el.replaceChildren(); return; }
+    el.replaceChildren(...LIGHTS.map((id) => {
+      const r = m.get(id);
+      const a = document.createElement('a');
+      a.className = 'dot' + (r && r.status ? ' is-' + r.status : '');
+      a.href = '#light-' + id;
+      a.textContent = id;
+      a.title = r ? id + ' ' + r.name + ': ' + (r.status_ko || '—') : id;
+      return a;
+    }));
+  });
+
+  // 추정치가 평소의 몇 배인지
+  dash.draw('ratio', (el) => {
+    settle(el);
+    const r = cell(el);
+    const v = r ? num(r.value) : null;
+    const b = r ? num(r.value2) : null;
+    el.textContent = v !== null && b ? nf1.format(v / b) : '—';
+  });
+
+  // 지금과 평소를 나란히 놓은 막대
+  dash.draw('cmp', (el) => {
+    const r = cell(el);
+    const v = r ? num(r.value) : null;
+    const b = r ? num(r.value2) : null;
+    if (v === null || b === null) { el.replaceChildren(); return; }
+    const mx = Math.max(v, b) * 1.1 || 1;
+    const row = (label, val, cls) => {
+      const d = document.createElement('div');
+      d.className = 'cmp-row ' + cls;
+      const s = document.createElement('span');
+      s.textContent = label;
+      const t = document.createElement('span');
+      t.className = 'cmp-track';
+      const i = document.createElement('i');
+      i.style.width = Math.max(2, Math.round((100 * val) / mx)) + '%';
+      t.append(i);
+      const n = document.createElement('b');
+      n.textContent = fmtVal(val, r.unit);
+      d.append(s, t, n);
+      return d;
+    };
+    el.replaceChildren(row('지금', v, 'now'), row('평소', b, 'base'));
+  });
+
   dash.onData(() => {
     const m = idx();
     const loading = get().status === 'loading';
@@ -614,12 +816,32 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     });
     const s = m ? m.get('sum_stage') : null;
     const now = s ? num(s.value) : null;
-    document.querySelectorAll('.ck-rung[data-stage]').forEach((li) => {
+    const ov = document.getElementById('overview');
+    if (ov) { if (now !== null) ov.setAttribute('data-stage', String(now)); else ov.removeAttribute('data-stage'); }
+    document.querySelectorAll('.ck-rung[data-stage], .meter li[data-stage]').forEach((li) => {
       const n = Number(li.getAttribute('data-stage'));
       li.classList.toggle('is-now', now !== null && n === now);
       li.classList.toggle('is-past', now !== null && n < now);
       if (now !== null && n === now) li.setAttribute('aria-current', 'step');
       else li.removeAttribute('aria-current');
+    });
+    // 영역마다 점등·주의 개수
+    document.querySelectorAll('.ck-tier').forEach((tier) => {
+      const out = tier.querySelector('.tcount');
+      if (!out) return;
+      if (!m) { out.replaceChildren(); return; }
+      const rows = [...tier.querySelectorAll('[data-id]')].map((x) => m.get(x.getAttribute('data-id'))).filter(Boolean);
+      const cnt = (st) => rows.filter((r) => r.status === st).length;
+      const parts = [];
+      if (cnt('firing')) parts.push(['f', '점등 ' + cnt('firing')]);
+      if (cnt('watch')) parts.push(['w', '주의 ' + cnt('watch')]);
+      if (!parts.length) parts.push(['q', '켜진 것 없음']);
+      out.replaceChildren(...parts.map(([k, txt]) => {
+        const sp = document.createElement('span');
+        sp.className = k;
+        sp.textContent = txt;
+        return sp;
+      }));
     });
     if (!loading) document.querySelectorAll('.ck-data.dash-skeleton').forEach((w) => w.classList.remove('dash-skeleton'));
   });
@@ -664,10 +886,19 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
     }));
   });
 
+  // 최근 바뀐 것: 처음엔 최근 8개만, 버튼으로 전체
+  const CHG_LIMIT = 8;
+  let chgAll = false;
+  const moreBtn = document.getElementById('changes-more');
+  if (moreBtn) moreBtn.addEventListener('click', () => { chgAll = !chgAll; dash.draw('changes'); });
   dash.draw('changes', (tb) => {
     const rows = rowsOf('log').sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    if (moreBtn) {
+      moreBtn.hidden = rows.length <= CHG_LIMIT;
+      moreBtn.textContent = chgAll ? '최근 ' + CHG_LIMIT + '개만 보기' : '전체 ' + rows.length + '개 보기';
+    }
     if (!rows.length) { tb.replaceChildren(stateRow(4)); return; }
-    tb.replaceChildren(...rows.map((r) => {
+    tb.replaceChildren(...(chgAll ? rows : rows.slice(0, CHG_LIMIT)).map((r) => {
       const tr = document.createElement('tr');
       tr.setAttribute('data-key', r.id);
       const chg = td(r.note, 'ck-chg' + (r.status ? ' is-' + r.status : ''));
@@ -829,10 +1060,10 @@ main{padding:20px 24px 8px;max-width:1240px;margin:auto}
 <script>
 window.SJ_TOUR={key:'ai-bubble',
 pages:{main:{label:'AI 거품 경고등',steps:[
-{sel:'#overview',k:'요약',h:'① 오늘의 결론',p:'경고등이 몇 개 켜졌는지, 위험 단계, 반도체지수 급락 확률을 한 문장으로 모았어요. 화~토 아침 8시쯤 새 종가로 다시 계산해요.'},
-{sel:'#stage',k:'단계',h:'② 위험 단계',p:'경고등이 어느 영역에서 켜졌는지로 0 잠복부터 4 붕괴까지 정해요. 색칠된 줄이 지금 단계예요.'},
+{sel:'#overview',k:'요약',h:'① 오늘의 결론',p:'지금 위험 단계, 켜진 경고등 수, 반도체지수 급락 확률을 맨 위 상자 3개에 모았어요. T1~M12 작은 칸을 누르면 그 경고등으로 바로 가요. 화~토 아침 8시쯤 새 종가로 다시 계산해요.'},
+{sel:'#stage',k:'단계',h:'② 위험 단계',p:'경고등이 어느 영역에서 켜졌는지로 0 잠복부터 4 붕괴까지 정해요. 색칠되고 \'지금\' 표시가 붙은 줄이 현재 단계예요.'},
 {sel:'#hazard',k:'확률',h:'③ 반도체지수 35% 급락 확률',p:'반도체지수가 3주·3개월·12개월 안에 35% 넘게 빠질 확률 추정치예요. 함께 적힌 평소 값보다 몇 배 높은지로 읽어요.'},
-{sel:'#lights',k:'경고등',h:'④ 경고등 10개',p:'자금 배관(돈줄이 막히는지)·단위 경제(AI가 돈을 버는지)·시장(가격이 무너지는지) 세 영역이에요. 점등은 기준을 넘었다는 뜻, 주의는 기준의 절반쯤 왔다는 뜻이에요. 카드마다 켜지는 기준이 적혀 있어요.'},
+{sel:'#lights',k:'경고등',h:'④ 경고등 10개',p:'자금 배관(돈줄이 막히는지)·단위 경제(AI가 돈을 버는지)·시장(가격이 무너지는지) 세 영역이에요. 빨강은 점등(기준을 넘음), 주황은 주의(기준의 절반쯤), 초록은 정상이에요. 영역마다 오른쪽에 켜진 개수가, 상자마다 켜지는 기준이 적혀 있어요.'},
 {sel:'#history',k:'흐름',h:'⑤ 지난 1년 흐름',p:'날마다 켜진 경고등 수와 12개월 급락 확률 추정치가 어떻게 변해 왔는지 봐요. 차트에 마우스를 올리면 그날 값이 나와요.'},
 {sel:'#groups',k:'그룹',h:'⑥ 그룹별 하락',p:'현금 여력 4사·오라클·네오클라우드·메모리·전력·반도체 묶음이 52주 고점에서 얼마나 내려왔는지와 1·3개월 수익률이에요.'},
 {sel:'#macro',k:'거시',h:'⑦ 거시 경고등',p:'금리·달러·신용·고용 쪽 압력이에요. AI 경고등과 따로 보는 참고 지표라 위험 단계 계산에는 넣지 않아요.'}
