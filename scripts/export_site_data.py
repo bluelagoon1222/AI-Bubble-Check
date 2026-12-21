@@ -51,10 +51,11 @@ meta = [m for m in d.get("meta", []) if m.get("type") != "code"]
 for m in meta:
     if m.get("label") == "수집 오류" and m.get("value") not in (None, "", "없음"):
         errs = [e for e in m["value"].split("; ") if e]
-        fred_n = sum(e.startswith("FRED ") for e in errs)
-        errs = [e for e in errs if not e.startswith("FRED ") and not (e.startswith("국면:") and "quad" in kept)]
-        if fred_n:
-            errs.insert(0, f"FRED(미국 경제 통계) {fred_n}개" + (", 거시 지표는 지난번 값" if kept else ""))
+        macro = [e for e in errs if e.startswith(("거시 ", "FRED "))]
+        names = [e.split(":", 1)[0].split(" ", 1)[1] for e in macro]
+        errs = [e for e in errs if e not in macro and not (e.startswith("국면:") and "quad" in kept)]
+        if names:
+            errs.insert(0, "거시 지표 " + ", ".join(names) + (" (지난번 값으로 표시)" if kept else ""))
         m["value"] = "; ".join(errs) or "없음"
 
 d["rows"] = rows

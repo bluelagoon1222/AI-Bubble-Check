@@ -4,15 +4,20 @@
 
 실행: python -I update.py
   이 파일이 있는 폴더의 settings.json(수동 값), state.json(기록), out/cockpit.json(결과)을 쓴다.
-입력: Yahoo Finance 일별 종가, FRED, SEC XBRL(엔비디아), Vast.ai H100 임대료(매일 기록),
+입력: Yahoo Finance 일별 종가, SEC XBRL(엔비디아), Vast.ai H100 임대료(매일 기록),
       OpenRouter 주간 토큰, 대만 MOPS 월매출(TSMC, 홍하이).
+      거시 지표는 원래 발표 기관의 공개 파일(미 재무부, Cboe, 시카고 연은, 연준 H.10, 노동부,
+      노동통계국, 경제분석국, 애틀랜타 연은)에서 받고, 하이일드 스프레드만 FRED에서 받는다.
 출력: {"rows": [...], "meta": [...]} 한 파일. 행마다 kind(light, macro, quad, summary, hazard,
       param, group, hist, log)가 있다.
 투자 자문이 아닌 참고용 계산이다.
 """
+import collections
 import concurrent.futures as cf
+import csv
 import datetime as dt
-import gzip
+import html
+import io
 import json
 import math
 import os
@@ -21,8 +26,10 @@ import statistics
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -112,11 +119,11 @@ def load_json(path, default):
         return default
 
 
-def http_get(url, headers=UA_WEB, timeout=45, tries=3):
+def http_get(url, headers=UA_WEB, timeout=45, tries=3, data=None):
     last = None
     for k in range(tries):
         try:
-            req = urllib.request.Request(url, headers=headers)
+            req = urllib.request.Request(url, headers=headers, data=data)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:  # noqa: BLE001
@@ -352,31 +359,259 @@ def mops_try(y, m):
         return None
 
 
-# FRED가 막는 요청 모양이 때때로 바뀐다 (2026-12-19부터 GitHub 서버의 기본 요청이 403).
-# 몇 가지를 차례로 시도하고, CSV가 아닌 응답(차단 안내 페이지)은 실패로 본다.
-FRED_HEADERS = (
-    {"User-Agent": "Mozilla/5.0 (compatible; data bot)", "Accept": "*/*", "Accept-Encoding": "gzip"},
-    {},
-)
+# ---------- 거시 지표 ----------
+# 원래 발표 기관이 공개하는 파일을 먼저 쓴다. FRED에만 있는 자료(하이일드 스프레드)는
+# FRED에 한 번만 요청한다. FRED는 2026-12-19부터 자동 요청을 자주 막는데(403), 막히면
+# 다시 두드리거나 우회하지 않고, 사이트는 지난번 값을 보여 준다(export_site_data.py).
+UA_DATA = {"User-Agent": "Mozilla/5.0 (compatible; data bot)", "Accept": "*/*"}
+MONTHS = {m: k for k, m in enumerate(
+    ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"), 1)}
+
+
+def csv_rows(raw):
+    return list(csv.reader(io.StringIO(raw.decode("utf-8-sig"))))
+
+
+def num(x):
+    x = (x or "").replace(",", "").replace("\xa0", "").strip().strip('"')
+    if x in ("", ".", "-", "N/A", "ND"):
+        return None
+    v = float(x)
+    return v if math.isfinite(v) else None
+
+
+def mdy(s):
+    return dt.datetime.strptime(s.strip(), "%m/%d/%Y").date()
+
+
+def treasury_par():
+    """미 재무부 일별 국채 수익률(파 수익률 곡선). FRED의 DGS2, DGS10과 같은 값이고, T10Y2Y는 그 차이다."""
+    two, ten = {}, {}
+    for y in (TODAY.year - 1, TODAY.year):
+        url = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+               f"daily-treasury-rates.csv/{y}/all?type=daily_treasury_yield_curve"
+               f"&field_tdr_date_value={y}&page&_format=csv")
+        rows = csv_rows(http_get(url, headers=UA_DATA, timeout=40))
+        if not rows:
+            continue
+        i2, i10 = rows[0].index("2 Yr"), rows[0].index("10 Yr")
+        for r in rows[1:]:
+            if len(r) <= max(i2, i10):
+                continue
+            d, a, b = mdy(r[0]), num(r[i2]), num(r[i10])
+            if a is not None:
+                two[d] = a
+            if b is not None:
+                ten[d] = b
+    curve = {d: round(ten[d] - two[d], 2) for d in two if d in ten}
+    return {"DGS2": sorted(two.items()), "DGS10": sorted(ten.items()), "T10Y2Y": sorted(curve.items())}
+
+
+def cboe_close(name):
+    """Cboe 지수 일별 종가 (VIX, VIX3M). FRED의 VIXCLS, VXVCLS와 같은 값."""
+    rows = csv_rows(http_get(f"https://cdn.cboe.com/api/global/us_indices/daily_prices/{name}_History.csv",
+                             headers=UA_DATA, timeout=40))
+    i = rows[0].index("CLOSE")
+    cut = TODAY - dt.timedelta(days=800)
+    out = [(mdy(r[0]), num(r[i])) for r in rows[1:] if len(r) > i]
+    return [(d, v) for d, v in out if v is not None and d >= cut]
+
+
+def yahoo_pairs(sym):
+    return sorted(yahoo_daily(sym, rng="1y").items())
+
+
+def chicago_nfci():
+    """시카고 연은 금융 여건 지수(주간). FRED의 NFCI와 같은 값."""
+    rows = csv_rows(http_get("https://www.chicagofed.org/-/media/publications/nfci/nfci-data-series-csv.csv",
+                             headers=UA_DATA, timeout=40))
+    i = rows[0].index("NFCI")
+    out = [(mdy(r[0]), num(r[i])) for r in rows[1:] if len(r) > i]
+    return [(d, v) for d, v in out if v is not None]
+
+
+def fed_broad_dollar():
+    """연준 H.10 명목 광의 달러지수(일별, JRXWTFB_N.B). FRED의 DTWEXBGS와 같은 값."""
+    s = http_get("https://www.federalreserve.gov/releases/h10/summary/jrxwtfb_nb.htm",
+                 headers=UA_DATA, timeout=60).decode("utf-8", "replace")
+    out = []
+    for d, v in re.findall(r"<t[hd][^>]*>\s*(\d{1,2}-[A-Z]{3}-\d{2})\s*</t[hd]>\s*<td[^>]*>\s*([0-9.]+)\s*</td>", s):
+        dd, mm, yy = d.split("-")
+        out.append((dt.date(2000 + int(yy), MONTHS[mm], int(dd)), float(v)))
+    return sorted(out)
+
+
+def dol_claims(state):
+    """노동부 주간 실업수당 신규 청구(계절조정). FRED의 ICSA와 같은 값.
+    전국 확정치(XML)는 3주쯤 늦게 나온다. 그 뒤의 주는 주별 보고 파일의 주·지역 합계를 같은 XML에 실린
+    계절 요인으로 나눠, 노동부가 계산하는 방식 그대로 채운다(천 건 단위 반올림)."""
+    body = urllib.parse.urlencode({"level": "us", "final_yr": TODAY.year + 1, "strtdate": TODAY.year - 1,
+                                   "enddate": TODAY.year, "filetype": "xml"}).encode()
+    raw = http_get("https://oui.doleta.gov/unemploy/wkclaims/report.asp", headers=UA_DATA, timeout=60, data=body)
+    sa, sf = {}, {}
+    for w in ET.fromstring(raw).iter("week"):
+        ic = w.find("InitialClaims")
+        if ic is None:
+            continue
+        d = mdy(w.findtext("weekEnded"))
+        f, v = num(ic.findtext("SF")), num(ic.findtext("SA"))
+        if f:
+            sf[d] = f
+        if v is not None:
+            sa[d] = v
+    if not sa:
+        raise RuntimeError("확정치가 비어 있음")
+    last = max(sa)
+    try:
+        for d, nsa in dol_state_totals(state):
+            if d > last and d in sf:
+                sa[d] = round(nsa * 100 / sf[d], -3)
+    except Exception as e:  # noqa: BLE001
+        log(f"노동부 주별 보고 파일을 못 받아 확정치만 씀: {short_err(e)}")
+    return sorted(sa.items())
+
+
+def dol_state_totals(state):
+    """노동부 주별 보고 파일(ETA 539, 약 13MB)에서 최근 주의 전국 신규 청구(계절조정 전) = 주·지역별 c3+c7 합계.
+    바뀐 날(한 주에 한 번쯤)에만 받고, 그 밖의 날은 state.json에 둔 합계를 쓴다."""
+    url = "https://oui.doleta.gov/unemploy/csv/ar539.csv"
+    cache = state.get("dol_weekly") or {}
+    headers = dict(UA_DATA)
+    if cache.get("modified") and cache.get("totals"):
+        headers["If-Modified-Since"] = cache["modified"]
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=180)
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            return [(dt.date.fromisoformat(d), v) for d, v, _ in cache["totals"]]
+        raise
+    cut = (TODAY - dt.timedelta(days=120)).isoformat()
+    tot, cnt = collections.Counter(), collections.Counter()
+    with r:
+        modified = r.headers.get("Last-Modified")
+        rd = csv.reader(io.TextIOWrapper(r, encoding="utf-8", errors="replace", newline=""))
+        head = next(rd)
+        i_d, i3, i7 = head.index("rptdate"), head.index("c3"), head.index("c7")
+        for x in rd:
+            if len(x) > max(i_d, i3, i7) and x[i_d] >= cut:
+                tot[x[i_d]] += (num(x[i3]) or 0) + (num(x[i7]) or 0)
+                cnt[x[i_d]] += 1
+    full = [(d, tot[d], cnt[d]) for d in sorted(tot) if cnt[d] >= 52]   # 53개 주·지역이 거의 다 보고한 주만
+    if not full:
+        raise RuntimeError("최근 주 합계가 없음")
+    state["dol_weekly"] = {"modified": modified, "totals": [[d, v, c] for d, v, c in full]}
+    return [(dt.date.fromisoformat(d), v) for d, v, _ in full]
+
+
+def bls_monthly(ids, years=4):
+    """노동통계국(BLS) 공개 API v1(열쇠 없이 쓰는 판). 월별 값을 {시리즈: [(월 1일, 값)]}로."""
+    body = json.dumps({"seriesid": ids, "startyear": str(TODAY.year - years + 1),
+                       "endyear": str(TODAY.year)}).encode()
+    j = json.loads(http_get("https://api.bls.gov/publicAPI/v1/timeseries/data/",
+                            headers={**UA_DATA, "Content-Type": "application/json"}, timeout=40, data=body))
+    if j.get("status") != "REQUEST_SUCCEEDED":
+        raise RuntimeError(f"BLS {j.get('status')}: {' '.join(j.get('message') or [])[:100]}")
+    out = {}
+    for s in j["Results"]["series"]:
+        pts = [(dt.date(int(p["year"]), int(p["period"][1:]), 1), num(p["value"]))
+               for p in s["data"] if re.fullmatch(r"M(0[1-9]|1[0-2])", p["period"])]
+        out[s["seriesID"]] = sorted((d, v) for d, v in pts if v is not None)
+    return out
+
+
+def month_shift(d, k):
+    t = d.year * 12 + d.month - 1 + k
+    return dt.date(t // 12, t % 12 + 1, 1)
+
+
+def sahm_from_unrate(u):
+    """삼의 법칙: 실업률 3개월 평균이 지난 12개월 동안의 3개월 평균 최저치보다 얼마나 높은지.
+    (FRED SAHMREALTIME은 그때그때 발표된 실업률로, 여기는 지금 발표된 실업률로 계산한다.)
+    발표가 빠진 달(예: 2025년 10월)은 그 달을 빼고 평균한다."""
+    m = dict(u)
+    avg = {}
+    for d in m:
+        xs = [m[k] for k in (month_shift(d, -2), month_shift(d, -1), d) if k in m]
+        if len(xs) >= 2:
+            avg[d] = sum(xs) / len(xs)
+    out = []
+    for d in sorted(avg):
+        prev = [avg[k] for k in (month_shift(d, -j) for j in range(1, 13)) if k in avg]
+        if len(prev) >= 10:
+            out.append((d, round(avg[d] - min(prev), 2)))
+    return out
+
+
+def bea_real_pce(state):
+    """경제분석국(BEA) 월별 국민계정 묶음 파일의 실질 개인소비지출(DPCERX, 표 2.8.6). FRED의 PCEC96과 같은 값.
+    파일이 약 37MB라서 바뀐 날(한 달에 한 번쯤)에만 받고, 그 밖의 날은 state.json에 둔 값을 쓴다."""
+    url = "https://apps.bea.gov/national/Release/TXT/NipaDataM.txt"
+    cache = state.get("bea_pce") or {}
+    headers = dict(UA_DATA)
+    if cache.get("modified") and cache.get("series"):
+        headers["If-Modified-Since"] = cache["modified"]
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=180)
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            return [(dt.date.fromisoformat(d), v) for d, v in cache["series"]]
+        raise
+    pts = []
+    with r:
+        modified = r.headers.get("Last-Modified")
+        for line in r:
+            if line.startswith(b"DPCERX,"):
+                _, per, val = line.decode("utf-8").strip().split(",", 2)
+                y, mo = per.split("M")
+                v = num(val)
+                if v is not None:
+                    pts.append((dt.date(int(y), int(mo), 1), v))
+    pts.sort()
+    if len(pts) < 24:
+        raise RuntimeError("DPCERX 행이 부족함")
+    pts = pts[-96:]
+    state["bea_pce"] = {"modified": modified, "series": [[d.isoformat(), v] for d, v in pts]}
+    return pts
+
+
+def atlanta_gdpnow():
+    """애틀랜타 연은 GDPNow 최신 추정치(연율 %)와 갱신일."""
+    s = html.unescape(http_get("https://www.atlantafed.org/research-and-data/data/gdpnow",
+                               headers=UA_DATA, timeout=60).decode("utf-8", "replace"))
+    m = re.search(r'class="data-value">\s*(-?\d+(?:\.\d+)?)\s*%+\s*</p>\s*<p>\s*<strong>[^<]*GDPNow Estimate[^<]*'
+                  r'</strong>\s*</p>\s*<p>\s*<strong>\s*Updated:\s*</strong>\s*([A-Z][a-z]+ \d{1,2}, \d{4})', s)
+    if m:
+        return [(dt.datetime.strptime(m.group(2), "%B %d, %Y").date(), float(m.group(1)))]
+    m = re.search(r"On ([A-Z][a-z]+ \d{1,2}), the GDPNow model estimate for real GDP growth in the \w+ quarter of "
+                  r"\d{4} is (-?\d+(?:\.\d+)?) percent", s)
+    if m:
+        d = dt.datetime.strptime(f"{m.group(1)}, {TODAY.year}", "%B %d, %Y").date()
+        if d > TODAY:
+            d = d.replace(year=d.year - 1)
+        return [(d, float(m.group(2)))]
+    raise RuntimeError("추정치를 찾지 못함")
 
 
 def fred(sid, years=3):
+    """FRED 그래프 CSV. 막히면(4xx) 그대로 실패로 두고 다시 요청하지 않는다. 시간 초과나 5xx만 한 번 더."""
     start = (TODAY - dt.timedelta(days=365 * years + 40)).isoformat()
     url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={start}"
-    last = None
-    for h in FRED_HEADERS:
+    raw = None
+    for k in range(2):
         try:
-            raw = http_get(url, headers=h, timeout=40, tries=2)
-            if raw[:2] == b"\x1f\x8b":
-                raw = gzip.decompress(raw)
-            text = raw.decode("utf-8")
-            if sid not in text.split("\n", 1)[0]:
-                raise RuntimeError("CSV가 아닌 응답")
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA_DATA), timeout=40) as r:
+                raw = r.read()
             break
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or k:
+                raise RuntimeError(f"HTTP {e.code}") from None
         except Exception as e:  # noqa: BLE001
-            last = e
-    else:
-        raise last
+            if k:
+                raise RuntimeError(type(e).__name__) from None
+        time.sleep(5)
+    text = raw.decode("utf-8", "replace")
+    if sid not in text.split("\n", 1)[0]:
+        raise RuntimeError("CSV가 아닌 응답")
     out = []
     for line in text.strip().splitlines()[1:]:
         parts = line.split(",")
@@ -384,6 +619,77 @@ def fred(sid, years=3):
             out.append((dt.date.fromisoformat(parts[0]), float(parts[1])))
     if not out:
         raise RuntimeError("빈 시계열")
+    return out
+
+
+MACRO_LABELS = {"DGS2": "2년물 금리", "DGS10": "10년물 금리", "T10Y2Y": "장단기 금리차",
+                "BAMLH0A0HYM2": "하이일드 스프레드", "VIXCLS": "VIX", "VXVCLS": "3개월 VIX",
+                "ICSA": "실업수당 청구", "SAHMREALTIME": "실업률(삼의 법칙)", "NFCI": "금융 여건 지수",
+                "DTWEXBGS": "광의 달러지수", "PCEC96": "실질 소비", "CPIAUCSL": "소비자물가",
+                "GDPNOW": "GDP 나우캐스트"}
+
+
+def short_err(e):
+    if isinstance(e, urllib.error.HTTPError):
+        return f"HTTP {e.code}"
+    return (str(e) or type(e).__name__)[:80]
+
+
+# 마지막 관측일이 이보다 오래되면(일) 멈춘 파일로 보고 다음 자료처로 넘어간다.
+MACRO_FRESH_DAYS = {"DGS2": 10, "DGS10": 10, "T10Y2Y": 10, "BAMLH0A0HYM2": 10, "VIXCLS": 10, "VXVCLS": 10,
+                    "ICSA": 35, "SAHMREALTIME": 120, "NFCI": 21, "DTWEXBGS": 21, "PCEC96": 120,
+                    "CPIAUCSL": 120, "GDPNOW": 45}
+
+
+def macro_series(errors, state):
+    """시리즈마다 원래 발표 기관 → (있으면) 대체 → FRED 순서로 한 곳씩 차례로 받는다."""
+    memo = {}
+
+    def once(key, fn):
+        if key not in memo:
+            try:
+                memo[key] = (True, fn())
+            except Exception as e:  # noqa: BLE001
+                memo[key] = (False, e)
+        ok, v = memo[key]
+        if not ok:
+            raise v
+        return v
+
+    tr = lambda: once("treasury", treasury_par)                                          # noqa: E731
+    bls = lambda: once("bls", lambda: bls_monthly(["CUSR0000SA0", "LNS14000000"]))        # noqa: E731
+    chains = {
+        "DGS2": [("재무부", lambda: tr()["DGS2"])],
+        "DGS10": [("재무부", lambda: tr()["DGS10"])],
+        "T10Y2Y": [("재무부", lambda: tr()["T10Y2Y"])],
+        "BAMLH0A0HYM2": [],                       # ICE BofA 지수: 공개 사본은 FRED뿐
+        "VIXCLS": [("Cboe", lambda: cboe_close("VIX")), ("Yahoo", lambda: yahoo_pairs("^VIX"))],
+        "VXVCLS": [("Cboe", lambda: cboe_close("VIX3M")), ("Yahoo", lambda: yahoo_pairs("^VIX3M"))],
+        "ICSA": [("노동부", lambda: dol_claims(state))],
+        "SAHMREALTIME": [("BLS", lambda: sahm_from_unrate(bls()["LNS14000000"]))],
+        "NFCI": [("시카고 연은", chicago_nfci)],
+        "DTWEXBGS": [("연준 H.10", fed_broad_dollar)],
+        "PCEC96": [("BEA", lambda: bea_real_pce(state))],
+        "CPIAUCSL": [("BLS", lambda: bls()["CUSR0000SA0"])],
+        "GDPNOW": [("애틀랜타 연은", atlanta_gdpnow)],
+    }
+    out = {}
+    for sid, chain in chains.items():
+        why = []
+        for name, fn in chain + [("FRED", lambda sid=sid: fred(sid))]:
+            try:
+                s = fn()
+                if not s:
+                    raise RuntimeError("빈 시계열")
+                if (TODAY - s[-1][0]).days > MACRO_FRESH_DAYS[sid]:
+                    raise RuntimeError(f"{s[-1][0].isoformat()}에 멈춘 자료")
+                out[sid] = s
+                break
+            except Exception as e:  # noqa: BLE001
+                why.append(f"{name} {short_err(e)}")
+        else:
+            out[sid] = None
+            errors.append(f"거시 {MACRO_LABELS[sid]}: " + ", ".join(why))
     return out
 
 
@@ -820,13 +1126,16 @@ def main():
     changes.sort(key=lambda r: r["date"], reverse=True)
     rows += changes[:40]
 
-    # 6) 거시 지표 (FRED)
-    rows += macro_rows(errors)
+    # 6) 거시 지표 (원래 발표 기관, 하이일드 스프레드만 FRED)
+    rows += macro_rows(errors, state)
 
     meta = [
         {"label": "update.py", "value": open(os.path.abspath(__file__), encoding="utf-8").read(), "type": "code", "lang": "python"},
-        {"label": "입력", "value": "Yahoo Finance 일별 종가(수정주가), FRED, SEC XBRL(엔비디아), Vast.ai H100 SXM 임대료(매일 기록), "
-                                  "OpenRouter 주간 토큰과 모델 단가, 대만 MOPS 월매출(TSMC 2330, 홍하이 2317), settings.json(수동 값)"},
+        {"label": "입력", "value": "Yahoo Finance 일별 종가(수정주가), SEC XBRL(엔비디아), Vast.ai H100 SXM 임대료(매일 기록), "
+                                  "OpenRouter 주간 토큰과 모델 단가, 대만 MOPS 월매출(TSMC 2330, 홍하이 2317), "
+                                  "거시 지표: 미 재무부 국채 수익률, Cboe VIX, 시카고 연은 NFCI, 연준 H.10 광의 달러지수, "
+                                  "노동부 실업수당 청구, 노동통계국(BLS) 소비자물가와 실업률, 경제분석국(BEA) 실질 소비, "
+                                  "애틀랜타 연은 GDPNow, FRED(하이일드 스프레드), settings.json(수동 값)"},
         {"label": "계산 시각", "value": dt.datetime.now(KST).isoformat(timespec="seconds")},
         {"label": "수집 오류", "value": "; ".join(errors) or "없음"},
     ]
@@ -844,26 +1153,18 @@ def main():
                       "out": OUT}, ensure_ascii=False))
 
 
-def macro_rows(errors):
-    defs = {"DGS2": None, "DGS10": None, "T10Y2Y": None, "BAMLH0A0HYM2": None, "VIXCLS": None, "VXVCLS": None,
-            "ICSA": None, "SAHMREALTIME": None, "NFCI": None, "DTWEXBGS": None, "PCEC96": None, "CPIAUCSL": None,
-            "GDPNOW": None}
-    log("FRED 받는 중")
-    with cf.ThreadPoolExecutor(max_workers=3) as ex:
-        futs = {ex.submit(fred, sid): sid for sid in defs}
-        for fu in cf.as_completed(futs):
-            try:
-                defs[futs[fu]] = fu.result()
-            except Exception as e:  # noqa: BLE001
-                errors.append(f"FRED {futs[fu]}: {e}")
-    log("FRED 끝")
+def macro_rows(errors, state):
+    log("거시 지표 받는 중")
+    defs = macro_series(errors, state)
+    log("거시 지표 끝")
     out = []
 
     def add(k, mid, name, fn, threshold):
         try:
             status, value, unit, note, asof = fn()
         except Exception as e:  # noqa: BLE001
-            status, value, unit, note, asof = "error", None, None, f"데이터를 받지 못했어요 ({e})", None
+            note = "데이터를 받지 못했어요" if isinstance(e, TypeError) else f"데이터를 받지 못했어요 ({e})"
+            status, value, unit, asof = "error", None, None, None
         out.append(row(id=mid, kind="macro", name=name, status=status, value=value, unit=unit, note=note,
                        threshold=threshold, asof=asof, sort=k))
 
@@ -926,11 +1227,18 @@ def macro_rows(errors):
             f"광의 달러지수 {v:.1f}, 3개월 변화", d.isoformat()
 
     def yoy_series(s):
-        return [(s[j][0], s[j][1] / s[j - 12][1] - 1) for j in range(12, len(s))]
+        # 같은 달끼리 날짜로 맞춘다. 발표가 빠진 달(예: 2025년 10월 물가)이 있어도 한 칸씩 밀리지 않게.
+        m = dict(s)
+        return [(d, v / m[month_shift(d, -12)] - 1) for d, v in s if month_shift(d, -12) in m]
+
+    def d3m(y):
+        # 최근 값과 3개월 전 값의 차이. 3개월 전 달이 비어 있으면 그 전 가장 가까운 달과 비교한다.
+        last_d, last_v = y[-1]
+        return last_v - on_or_before(y, month_shift(last_d, -3))
 
     def m_pce():
         y = yoy_series(defs["PCEC96"])
-        d3 = (y[-1][1] - y[-4][1]) * 100
+        d3 = d3m(y) * 100
         st = "firing" if d3 <= -0.5 else "watch" if d3 < 0 else "quiet"
         return st, round(y[-1][1] * 100, 1), "%", f"실질 소비 전년비, 3개월 전보다 {d3:+.1f}%p", y[-1][0].strftime("%Y-%m")
 
@@ -948,8 +1256,8 @@ def macro_rows(errors):
     try:
         g = yoy_series(defs["PCEC96"])
         p = yoy_series(defs["CPIAUCSL"])
-        gd = g[-1][1] - g[-4][1]
-        idd = p[-1][1] - p[-4][1]
+        gd = d3m(g)
+        idd = d3m(p)
         q = {(True, False): 1, (True, True): 2, (False, True): 3, (False, False): 4}[(gd > 0, idd > 0)]
         label = {1: "성장 가속 · 물가 둔화", 2: "성장 가속 · 물가 가속", 3: "성장 둔화 · 물가 가속", 4: "성장 둔화 · 물가 둔화"}[q]
         gdp = defs["GDPNOW"][-1] if defs["GDPNOW"] else None
