@@ -254,6 +254,49 @@ footer.foot p{margin:0 0 4px}
   .ck-notes{padding:4px 14px}
   .ck-axis text{font-size:11.5px}
 }
+
+/* 확률 시뮬레이터 */
+.ck-sim { --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 14px; --cds-pad-md: 14px; --cds-radius: 12px; --cds-font-size-caption: 13.5px; --cds-font-size-body: 15.5px; --cds-font-size-heading: 17px; display: grid; gap: 16px; --ck-m: #257de0; --ck-d: #e2621f; --ck-p: var(--color-bad); }
+.ck-sim-head { display: grid; justify-items: center; text-align: center; gap: var(--cds-gap-xs); }
+.ck-sim .ck-sim-q { font-size: clamp(1.45rem, 6vw, 3rem); line-height: 1.3; font-weight: 700; text-wrap: balance; }
+.ck-sim .ck-sim-q b { font-weight: 800; font-size: 1.2em; font-variant-numeric: tabular-nums; }
+.ck-c-m { color: var(--ck-m); }
+.ck-c-d { color: var(--ck-d); }
+.ck-c-p { color: var(--ck-p); }
+.ck-sim-p { font-size: clamp(4rem, 15vw, 7rem); line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ck-p); white-space: nowrap; }
+.ck-sim-p.is-none { font-size: clamp(2.2rem, 8vw, 3.5rem); line-height: 1.6; }
+.ck-sim-cmp { font-size: var(--cds-font-size-heading); line-height: 1.5; }
+.ck-sim-cmp b { font-variant-numeric: tabular-nums; }
+.ck-sim-hint { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; padding: var(--cds-pad-md); border-radius: var(--cds-radius); background: color-mix(in srgb, var(--color-fg) 5%, transparent); text-align: center; font-size: var(--cds-font-size-body); line-height: 1.6; }
+.ck-sim-hint b { font-weight: 700; }
+.ck-sim-hint-t { flex: 1 0 100%; font-size: var(--cds-font-size-heading); font-weight: 700; }
+.ck-sim-grid { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--cds-gap-md); }
+.ck-sim-v, .ck-sim-h { display: flex; align-items: center; gap: 6px; border-radius: var(--cds-radius); padding: 8px; }
+.ck-sim-v { flex-direction: column; border: 2px solid var(--ck-d); background: color-mix(in srgb, var(--ck-d) 8%, transparent); }
+.ck-sim-h { grid-column: 1 / -1; flex-wrap: wrap; border: 2px solid var(--ck-m); background: color-mix(in srgb, var(--ck-m) 8%, transparent); }
+.ck-sim-name { font-size: var(--cds-font-size-caption); font-weight: 700; text-align: center; line-height: 1.35; }
+.ck-sim-now { font-size: 1.5rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ck-sim-h .ck-sim-lab { flex: none; width: 84px; text-align: center; }
+.ck-sim-btn { flex: none; width: 44px; height: 40px; border: 0; border-radius: var(--cds-radius); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.ck-sim-v .ck-sim-btn { background: var(--ck-d); }
+.ck-sim-h .ck-sim-btn { background: var(--ck-m); }
+.ck-sim-btn:disabled { opacity: 0.35; cursor: default; }
+.ck-sim-btn:focus-visible, .ck-sim input:focus-visible { outline: 3px solid var(--color-fg); outline-offset: 2px; }
+.ck-sim-vbox { position: relative; width: 44px; height: 200px; }
+.ck-sim-vbox input { position: absolute; left: 50%; top: 50%; width: 200px; height: 32px; margin: 0; transform: translate(-50%, -50%) rotate(90deg); touch-action: none; accent-color: var(--ck-d); cursor: ns-resize; }
+.ck-sim-hbox { flex: 1 1 120px; min-width: 0; }
+.ck-sim-hbox input { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--ck-m); cursor: ew-resize; }
+.ck-sim-ends { display: flex; justify-content: space-between; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ck-sim-plot { display: grid; gap: var(--cds-gap-sm); align-content: start; min-width: 0; }
+.ck-sim-plot h3 { line-height: 1.5; }
+.ck-sim-plot .ck-chart { min-height: 300px; }
+.ck-how { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); display: grid; gap: var(--cds-gap-md); }
+.ck-how ol { list-style: none; padding: 0; display: grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.ck-how li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; line-height: 1.6; font-size: var(--cds-font-size-body); }
+.ck-how li > i { font-style: normal; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--color-fg); color: var(--color-bg); font-weight: 700; }
+.ck-how b { font-weight: 700; }
+@media (max-width: 480px) { .ck-sim-grid { grid-template-columns: 76px minmax(0, 1fr); gap: var(--cds-gap-sm); } .ck-sim-h .ck-sim-lab { width: 100%; } }
+.ck-sim h3 { font-size: 17px; font-weight: 800; }
 </style>
 </head>
 <body>
@@ -273,6 +316,55 @@ footer.foot p{margin:0 0 4px}
 <main>
 <div class="wrap">
 <div class="ck" lang="ko">
+  <section class="panel ck-sim" id="simulator" data-source="cockpit">
+    <div class="ck-sim-head">
+      <h2 class="ck-sim-q"><b class="ck-c-m"><span data-draw="sim-m">—</span>개월</b> 안에 <b class="ck-c-d">-<span data-draw="sim-d">—</span>%</b> 하락확률</h2>
+      <p class="ck-sim-p" data-draw="sim-p">—</p>
+      <p class="ck-sim-cmp">평소 확률 <b data-draw="sim-base">—</b> · 지금은 평소의 <b data-draw="sim-ratio">—</b></p>
+      <p class="ck-small">반도체지수(SOX) 기준 · 경고등 상태로 계산한 추정치예요.</p>
+    </div>
+    <div class="ck-sim-hint" id="simulator-hint">
+      <p class="ck-sim-hint-t">막대를 움직이면 맨 위 숫자가 바로 바뀌어요</p>
+      <p><b class="ck-c-d">↕ 주황 막대</b> → 맨 위 <b class="ck-c-d">하락률(-%)</b></p>
+      <p><b class="ck-c-m">↔ 파란 막대</b> → 맨 위 <b class="ck-c-m">개월 수</b></p>
+      <p>둘 중 하나만 움직여도 → <b class="ck-c-p">큰 확률 숫자와 차트</b></p>
+    </div>
+    <div class="ck-sim-grid">
+      <div class="ck-sim-v">
+        <span class="ck-sim-name">↕ 하락 폭<br>위아래로 조절</span>
+        <button type="button" class="ck-sim-btn" data-sim="drop" data-step="-1" aria-label="하락 폭 1%p 작게">▲</button>
+        <span class="ck-small">-10%</span>
+        <div class="ck-sim-vbox"><input type="range" data-sim="drop" min="10" max="50" step="1" value="35" aria-label="하락 폭(%)"></div>
+        <span class="ck-small">-50%</span>
+        <button type="button" class="ck-sim-btn" data-sim="drop" data-step="1" aria-label="하락 폭 1%p 크게">▼</button>
+        <span class="ck-sim-now ck-c-d">-<span data-draw="sim-d">—</span>%</span>
+      </div>
+      <div class="ck-sim-plot">
+        <h3>앞으로 <b class="ck-c-m"><span data-draw="sim-m">—</span>개월</b> 안에 <b class="ck-c-d">-<span data-draw="sim-d">—</span>%</b> 하락할 확률은 지난 1년 동안 어떻게 변했나</h3>
+        <p class="ck-legend"><span><i class="ck-key ck-key-line"></i>그날 추정한 확률</span><span><i class="ck-key ck-key-ref"></i>평소 확률</span></p>
+        <div class="ck-chart dash-skeleton" data-draw="sim-chart"></div>
+      </div>
+      <div class="ck-sim-h">
+        <span class="ck-sim-lab"><span class="ck-sim-name">↔ 기간<br>좌우로 조절</span><br><span class="ck-sim-now ck-c-m"><span data-draw="sim-m">—</span>개월</span></span>
+        <button type="button" class="ck-sim-btn" data-sim="month" data-step="-1" aria-label="기간 1개월 짧게">◀</button>
+        <div class="ck-sim-hbox"><input type="range" data-sim="month" min="1" max="12" step="1" value="6" aria-label="기간(개월)"><div class="ck-sim-ends"><span>1개월</span><span>12개월</span></div></div>
+        <button type="button" class="ck-sim-btn" data-sim="month" data-step="1" aria-label="기간 1개월 길게">▶</button>
+      </div>
+    </div>
+    <div class="ck-how" id="simulator-how">
+      <h3>이 차트 쓰는 법</h3>
+      <ol>
+        <li><i>1</i><span><b class="ck-c-d">↕ 하락 폭을 고르세요.</b> 왼쪽 주황 막대를 위아래로 끌거나 ▲▼를 누르면 -10%에서 -50%까지 1%씩 바뀌어요. 아래로 갈수록 더 큰 폭락이라 확률은 낮아져요.</span></li>
+        <li><i>2</i><span><b class="ck-c-m">↔ 기간을 고르세요.</b> 아래쪽 파란 막대를 좌우로 끌거나 ◀▶를 누르면 1개월에서 12개월까지 바뀌어요. 오른쪽으로 갈수록 기간이 길어져 확률은 높아져요.</span></li>
+        <li><i>3</i><span><b class="ck-c-p">맨 위 큰 숫자를 보세요.</b> 고른 기간 안에 반도체지수가 고른 폭 넘게 떨어질 확률이에요. 바로 아래에서 평소의 몇 배인지 볼 수 있어요.</span></li>
+        <li><i>4</i><span><b class="ck-c-p">빨간 선으로 흐름을 보세요.</b> 고른 조건의 확률이 지난 1년 동안 변한 모습이고, 맨 오른쪽 점이 큰 숫자와 같은 최신 값이에요. 주가 그래프가 아니에요.</span></li>
+        <li><i>5</i><span><b>회색 점선과 비교하세요.</b> 1994년 이후 기록으로 본 평소 확률이에요. 빨간 선이 점선보다 높을수록 평소보다 위험하다는 뜻이에요.</span></li>
+        <li><i>6</i><span><b>날짜별 값도 볼 수 있어요.</b> 차트에 마우스를 올리거나 손가락을 대면 그날의 확률과 켜진 경고등이 나와요.</span></li>
+      </ol>
+      <p class="ck-small">확률은 경고등 상태가 바뀔 때만 움직여서 며칠씩 같은 값일 수 있어요. 가중치는 과거 데이터로 검증된 값이 아니니 절대 수치보다 방향을 참고하세요. ‘기록 없음’은 1994년 이후 그런 하락이 없었다는 뜻이지, 일어날 수 없다는 뜻은 아니에요.</p>
+    </div>
+  </section>
+
   <section class="panel hero" id="overview">
     <div class="kpis">
       <div class="kpi kpi-stage">
@@ -597,7 +689,7 @@ footer.foot p{margin:0 0 4px}
       <p>외부 리서치 자료의 경고등 10개 구조를 참고해 공개 데이터로 다시 만든 페이지예요. 그 자료(아래 ‘원본’)의 수치·문장·차트는 쓰지 않았고, 모든 값은 아래 공개 데이터로 직접 계산해요.</p>
       <p><b>대체 지표.</b> T1~T3은 원본이 쓰는 신용부도스와프(CDS) 대신 주가 상대수익률을 봐요. 21거래일 상대수익률이 직전 1년 변동폭(표준편차)의 2배 넘게 나쁘면 점등, 1배면 주의예요. M12는 원본의 추세 모델 대신 ‘종가가 63거래일 평균 아래이고 평균선도 10거래일 전보다 낮음’을 하락 추세로 봐요.</p>
       <p><b>GPU 임대료(U6).</b> Vast.ai 공개 매물 중 H100 SXM의 GPU 1장당 시간당 가격 중간값을 매일 기록해요. 90일이 쌓이면 판정을 시작해요. <b>토큰 지출(U8).</b> OpenRouter 공개 통계의 제공사별 주간 토큰에, 최근 7일 모델별 단가로 구한 제공사별 평균 단가를 곱한 추정치예요. <b>아시아 하드웨어(U9).</b> 대만 공시(MOPS)의 TSMC·홍하이 월매출로 계산해요. 한국 반도체 수출은 공개 API가 없어 수동으로 넣어야 해요.</p>
-      <p><b>급락 확률.</b> 확률 = 1 − (1 − 평소 확률)^가중치. 가중치 = e^(0.1 × a × (취약도 − 50) ÷ 10) × e^(b × 경고 점수)이고, a는 3주·3개월·12개월에 0.5·1.0·1.5, b는 1.5·1.0·0.5예요. 경고 점수는 점등 하나당 자금 배관 0.15, 단위 경제 0.20, 시장 0.25를 더하고 주의는 절반, 세 영역이 모두 점등이면 0.30을 더해요. 평소 확률은 반도체지수(SOX)가 1994년 이후 매주 마지막 거래일 종가에서 그 기간 안에 35% 넘게 떨어진 적이 있는 주의 비율이에요.</p>
+      <p><b>급락 확률.</b> 확률 = 1 − (1 − 평소 확률)^가중치. 가중치 = e^(0.1 × a × (취약도 − 50) ÷ 10) × e^(b × 경고 점수)이고, a는 3주·3개월·12개월에 0.5·1.0·1.5, b는 1.5·1.0·0.5예요. 경고 점수는 점등 하나당 자금 배관 0.15, 단위 경제 0.20, 시장 0.25를 더하고 주의는 절반, 세 영역이 모두 점등이면 0.30을 더해요. 평소 확률은 반도체지수(SOX)가 1994년 이후 매주 마지막 거래일 종가에서 그 기간 안에 35% 넘게 떨어진 적이 있는 주의 비율이에요. 맨 위 차트의 1~12개월 가중치는 이 세 기간 사이를 거래일 수의 로그로 이어 추정했고, 한 달은 21거래일로 봐요.</p>
       <p><b>취약도.</b> 재무 지표로 0~100점을 매기는 항목인데, 여기서는 아직 계산하지 않고 중립값 50을 써요.</p>
       <p><b>갱신.</b> 평일(화~토) 아침 8시쯤(한국 시간) GitHub Actions가 공개 데이터를 다시 받아 계산해 올려요. 계산 코드와 날마다의 기록은 <a href="https://github.com/bluelagoon1222/AI-Bubble-Check">GitHub 저장소</a>에서 볼 수 있어요.</p>
     </div>
@@ -1054,19 +1146,116 @@ footer.foot p{margin:0 0 4px}
       [`${r.stage}단계 · 점등 ${r.n_firing}개`, 'ck-muted'],
     ]);
   });
+
+  // 확률 시뮬레이터: 하락 폭(위아래)과 기간(좌우)을 골라 확률과 1년 흐름을 본다
+  const sim = { drop: 35, month: 6 };
+  const SIM_LIMIT = { drop: [10, 50], month: [1, 12] };
+  const pct1 = (v) => v.toFixed(1) + '%';
+  function simNow() {
+    const m = idx();
+    const g = m && m.get('grid_' + sim.drop);
+    const w = m && m.get('wt_' + sim.month);
+    const F = m && m.get('par_F');
+    const s = m && m.get('sum_score');
+    if (!g || !w || !F || !s) return null;
+    const base = num(g['m' + sim.month]);
+    if (base === null) return null;
+    const p = (score) => 100 * (1 - Math.pow(1 - base / 100,
+      Math.exp(0.1 * num(w.value2) * (num(F.value) - 50) / 10 + num(w.value3) * score)));
+    return { base, p, now: p(num(s.value)) };
+  }
+  dash.draw('sim-m', (el) => { el.textContent = String(sim.month); });
+  dash.draw('sim-d', (el) => { el.textContent = String(sim.drop); });
+  dash.draw('sim-p', (el) => {
+    const r = simNow();
+    el.textContent = !r ? '—' : r.base ? pct1(r.now) : '기록 없음';
+    el.classList.toggle('is-none', !!r && !r.base);
+  });
+  dash.draw('sim-base', (el) => { const r = simNow(); el.textContent = !r ? '—' : r.base ? pct1(r.base) : '기록 없음'; });
+  dash.draw('sim-ratio', (el) => { const r = simNow(); el.textContent = r && r.base ? (r.now / r.base).toFixed(1) + '배' : '—'; });
+  dash.draw('sim-chart', (el) => {
+    settle(el);
+    if (!hasD3) { noD3(el); return; }
+    const r = simNow();
+    const rows = hist().filter((d) => num(d.score) !== null);
+    if (!r || !rows.length) { chartMsg(el); return; }
+    el.replaceChildren();
+    const pv = (d) => r.p(num(d.score));
+    const top = Math.max(0.4, r.base, d3.max(rows, pv)) * 1.12;
+    const box = { w: Math.max(180, el.clientWidth), h: 300, t: 16, r: 12, b: 26, l: 44 };
+    const x = d3.scaleUtc().domain(d3.extent(rows, (d) => P(d.date))).range([box.l, box.w - box.r]);
+    const xr = (d) => x(P(d.date));
+    const y = d3.scaleLinear().domain([0, top]).nice(4).range([box.h - box.b, box.t]);
+    const svg = d3.select(el).append('svg').attr('width', box.w).attr('height', box.h)
+      .attr('viewBox', `0 0 ${box.w} ${box.h}`).attr('role', 'img')
+      .attr('aria-label', `지난 1년 동안 ${sim.month}개월 안 -${sim.drop}% 하락확률의 변화. 최신 ${pct1(r.now)}, 평소 ${pct1(r.base)}`);
+    const ticks = y.ticks(4);
+    svg.append('g').selectAll('line').data(ticks).join('line')
+      .attr('x1', box.l).attr('x2', box.w - box.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v))
+      .style('stroke', 'var(--cds-chart-grid)');
+    svg.append('g').attr('class', 'ck-axis').selectAll('text').data(ticks).join('text')
+      .attr('x', box.l - 6).attr('y', (v) => y(v)).attr('dy', '0.32em').attr('text-anchor', 'end').text((v) => v + '%');
+    svg.append('line').attr('x1', box.l).attr('x2', box.w - box.r).attr('y1', y(r.base)).attr('y2', y(r.base))
+      .style('stroke', 'var(--cds-chart-reference, var(--color-fg-muted))').style('stroke-width', 1.5).style('stroke-dasharray', '5 4');
+    svg.append('path').datum(rows).attr('d', d3.line().x(xr).y((d) => y(pv(d))))
+      .style('fill', 'none').style('stroke', 'var(--color-bad)').style('stroke-width', 2.5).style('stroke-linejoin', 'round');
+    const last = rows[rows.length - 1];
+    svg.append('circle').attr('cx', xr(last)).attr('cy', y(pv(last))).attr('r', 5)
+      .style('fill', 'var(--color-bad)').style('stroke', 'var(--color-panel)').style('stroke-width', 2);
+    svg.append('g').attr('class', 'ck-axis').selectAll('text').data(monthTicks(rows.slice(0, -8), xr, 46)).join('text')
+      .attr('x', xr).attr('y', box.h - 6).attr('text-anchor', 'middle').text(monthLabel);
+    addTooltip(el, svg, rows, xr, box, (d) => [
+      [fmtMD(P(d.date)), 'ck-tip-h'],
+      [`${sim.month}개월 안 -${sim.drop}%: ${r.base ? pct1(pv(d)) : '기록 없음'}`],
+      [`평소 ${r.base ? pct1(r.base) : '기록 없음'}`, 'ck-muted'],
+      [num(d.n_firing) ? `점등: ${d.note}` : '점등 없음', 'ck-muted'],
+    ]);
+  });
+  function simSet(key, value) {
+    const [lo, hi] = SIM_LIMIT[key];
+    sim[key] = Math.min(hi, Math.max(lo, Math.round(value)));
+    simSync();
+    ['sim-m', 'sim-d', 'sim-p', 'sim-base', 'sim-ratio', 'sim-chart'].forEach((n) => dash.draw(n));
+  }
+  function simSync() {
+    document.querySelectorAll('.ck-sim input[data-sim]').forEach((el) => {
+      const k = el.getAttribute('data-sim');
+      el.value = String(sim[k]);
+      el.setAttribute('aria-valuetext', k === 'drop' ? `-${sim.drop}%` : `${sim.month}개월`);
+    });
+    document.querySelectorAll('.ck-sim button[data-sim]').forEach((el) => {
+      const k = el.getAttribute('data-sim');
+      el.disabled = sim[k] === SIM_LIMIT[k][Number(el.getAttribute('data-step')) < 0 ? 0 : 1];
+    });
+  }
+  document.querySelectorAll('.ck-sim input[data-sim]').forEach((el) => {
+    const k = el.getAttribute('data-sim');
+    el.addEventListener('input', () => simSet(k, Number(el.value)));
+    if (k === 'drop') el.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+      ev.preventDefault();
+      simSet(k, sim.drop + (ev.key === 'ArrowDown' ? 1 : -1));
+    });
+  });
+  document.querySelectorAll('.ck-sim button[data-sim]').forEach((el) => {
+    const k = el.getAttribute('data-sim');
+    el.addEventListener('click', () => simSet(k, sim[k] + Number(el.getAttribute('data-step'))));
+  });
+  simSync();
 })();
 </script>
 <!-- sj-tour: 사용법 안내 (공용 /tour/tour.js) -->
 <script>
 window.SJ_TOUR={key:'ai-bubble',
 pages:{main:{label:'AI 거품 경고등',steps:[
-{sel:'#overview',k:'요약',h:'① 오늘의 결론',p:'지금 위험 단계, 켜진 경고등 수, 반도체지수 급락 확률을 맨 위 상자 3개에 모았어요. T1~M12 작은 칸을 누르면 그 경고등으로 바로 가요. 화~토 아침 8시쯤 새 종가로 다시 계산해요.'},
-{sel:'#stage',k:'단계',h:'② 위험 단계',p:'경고등이 어느 영역에서 켜졌는지로 0 잠복부터 4 붕괴까지 정해요. 색칠되고 \'지금\' 표시가 붙은 줄이 현재 단계예요.'},
-{sel:'#hazard',k:'확률',h:'③ 반도체지수 35% 급락 확률',p:'반도체지수가 3주·3개월·12개월 안에 35% 넘게 빠질 확률 추정치예요. 함께 적힌 평소 값보다 몇 배 높은지로 읽어요.'},
-{sel:'#lights',k:'경고등',h:'④ 경고등 10개',p:'자금 배관(돈줄이 막히는지)·단위 경제(AI가 돈을 버는지)·시장(가격이 무너지는지) 세 영역이에요. 빨강은 점등(기준을 넘음), 주황은 주의(기준의 절반쯤), 초록은 정상이에요. 영역마다 오른쪽에 켜진 개수가, 상자마다 켜지는 기준이 적혀 있어요.'},
-{sel:'#history',k:'흐름',h:'⑤ 지난 1년 흐름',p:'날마다 켜진 경고등 수와 12개월 급락 확률 추정치가 어떻게 변해 왔는지 봐요. 차트에 마우스를 올리면 그날 값이 나와요.'},
-{sel:'#groups',k:'그룹',h:'⑥ 그룹별 하락',p:'현금 여력 4사·오라클·네오클라우드·메모리·전력·반도체 묶음이 52주 고점에서 얼마나 내려왔는지와 1·3개월 수익률이에요.'},
-{sel:'#macro',k:'거시',h:'⑦ 거시 경고등',p:'금리·달러·신용·고용 쪽 압력이에요. AI 경고등과 따로 보는 참고 지표라 위험 단계 계산에는 넣지 않아요.'}
+{sel:'#simulator',k:'확률 차트',h:'① 기간과 하락 폭을 골라 확률 보기',p:'주황 막대를 위아래로 움직이면 하락률이, 파란 막대를 좌우로 움직이면 개월 수가 바뀌어요. 그때마다 맨 위 큰 확률 숫자와 지난 1년 차트가 바로 바뀌어요.'},
+{sel:'#overview',k:'요약',h:'② 오늘의 결론',p:'지금 위험 단계, 켜진 경고등 수, 반도체지수 급락 확률을 맨 위 상자 3개에 모았어요. T1~M12 작은 칸을 누르면 그 경고등으로 바로 가요. 화~토 아침 8시쯤 새 종가로 다시 계산해요.'},
+{sel:'#stage',k:'단계',h:'③ 위험 단계',p:'경고등이 어느 영역에서 켜졌는지로 0 잠복부터 4 붕괴까지 정해요. 색칠되고 \'지금\' 표시가 붙은 줄이 현재 단계예요.'},
+{sel:'#hazard',k:'확률',h:'④ 반도체지수 35% 급락 확률',p:'반도체지수가 3주·3개월·12개월 안에 35% 넘게 빠질 확률 추정치예요. 함께 적힌 평소 값보다 몇 배 높은지로 읽어요.'},
+{sel:'#lights',k:'경고등',h:'⑤ 경고등 10개',p:'자금 배관(돈줄이 막히는지)·단위 경제(AI가 돈을 버는지)·시장(가격이 무너지는지) 세 영역이에요. 빨강은 점등(기준을 넘음), 주황은 주의(기준의 절반쯤), 초록은 정상이에요. 영역마다 오른쪽에 켜진 개수가, 상자마다 켜지는 기준이 적혀 있어요.'},
+{sel:'#history',k:'흐름',h:'⑥ 지난 1년 흐름',p:'날마다 켜진 경고등 수와 12개월 급락 확률 추정치가 어떻게 변해 왔는지 봐요. 차트에 마우스를 올리면 그날 값이 나와요.'},
+{sel:'#groups',k:'그룹',h:'⑦ 그룹별 하락',p:'현금 여력 4사·오라클·네오클라우드·메모리·전력·반도체 묶음이 52주 고점에서 얼마나 내려왔는지와 1·3개월 수익률이에요.'},
+{sel:'#macro',k:'거시',h:'⑧ 거시 경고등',p:'금리·달러·신용·고용 쪽 압력이에요. AI 경고등과 따로 보는 참고 지표라 위험 단계 계산에는 넣지 않아요.'}
 ]}}};
 </script>
 <script src="/tour/tour.js?v=1" defer></script>

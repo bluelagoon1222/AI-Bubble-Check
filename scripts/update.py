@@ -87,11 +87,14 @@ STAGES = [(0, "잠복", "점등된 경고등 없음 (주의는 있을 수 있음
           (3, "전이", "세 영역 모두에서 점등"),
           (4, "붕괴", "추세 붕괴(M12)와 우량·고위험 격차(M10)가 함께 점등")]
 HORIZONS = [("trade", "3주", 15, 0.5, 1.5), ("trend", "3개월", 63, 1.0, 1.0), ("tail", "12개월", 252, 1.5, 0.5)]
+SIM_MONTHS = range(1, 13)       # 확률 시뮬레이터: 기간 1~12개월(한 달 = 21거래일)
+SIM_DROPS = range(10, 51)       # 확률 시뮬레이터: 하락 폭 10~50%
 DROP = 0.35          # 급락 기준: 이번 주 종가 대비 35% 하락
 HIST_DAYS = 252      # 과거 재계산 구간(거래일)
 
 COLS = ["id", "kind", "tier", "code", "name", "status", "status_ko", "value", "unit", "value2", "value3",
-        "threshold", "note", "method", "asof", "date", "stage", "n_firing", "n_watch", "haz_trend", "haz_tail", "sort"]
+        "threshold", "note", "method", "asof", "date", "stage", "n_firing", "n_watch", "haz_trend", "haz_tail", "sort",
+        "score"] + [f"m{m}" for m in SIM_MONTHS]
 
 
 def row(**kw):
@@ -766,6 +769,29 @@ def base_rates(sox, barrier):
     return out, days[0]
 
 
+def sim_weights(h):
+    """HORIZONS 세 기간 사이의 가중치를 거래일 수의 로그로 이어 추정한다."""
+    pts = [(hh, lf, ls) for _, _, hh, lf, ls in HORIZONS]
+    for (h0, a0, b0), (h1, a1, b1) in zip(pts, pts[1:]):
+        if h <= h1:
+            k = math.log(h / h0) / math.log(h1 / h0)
+            return a0 + (a1 - a0) * k, b0 + (b1 - b0) * k
+    return pts[-1][1], pts[-1][2]
+
+
+def sim_grid(sox):
+    """하락 폭과 기간별 평소 확률(%). base_rates와 같은 방식으로 센다."""
+    days = sorted(sox)
+    closes = [sox[d] for d in days]
+    last_of_week = {}
+    for i, d in enumerate(days):
+        last_of_week[d.isocalendar()[:2]] = i
+    worst = {m: [min(closes[i + 1:i + 1 + 21 * m]) / closes[i] for i in sorted(last_of_week.values())
+                 if i + 21 * m < len(closes)] for m in SIM_MONTHS}
+    return {d: {m: 100 * sum(1 for w in worst[m] if w <= 1 - d / 100) / len(worst[m]) for m in SIM_MONTHS}
+            for d in SIM_DROPS}
+
+
 def main():
     state = load_json(STATE, {})
     settings = {"fragility": 50, "korea_semis_yoy_3m": None, "korea_asof": None}
@@ -1107,7 +1133,16 @@ def main():
         rows.append(row(id="h_" + h["date"].isoformat(), kind="hist", date=h["date"].isoformat(), stage=h["stage"],
                         n_firing=len(f), n_watch=sum(1 for c in codes if h["st"][c] == "watch"),
                         haz_trend=pct_h(h["hz"]["trend"][0]), haz_tail=pct_h(h["hz"]["tail"][0]),
-                        note=", ".join(f) or "없음"))
+                        score=round(h["S"], 4), note=", ".join(f) or "없음"))
+    # 확률 시뮬레이터: 하락 폭별 평소 확률 표와 기간별 가중치 계수
+    for d, by_m in sim_grid(sox).items():
+        rows.append(row(id=f"grid_{d}", kind="grid", name=f"-{d}% 평소 확률", value=d, unit="%",
+                        note="1~12개월 안에 이 폭 넘게 떨어진 적이 있는 주의 비율(%)",
+                        **{f"m{m}": round(v, 3) for m, v in by_m.items()}))
+    for m in SIM_MONTHS:
+        lf, ls = sim_weights(21 * m)
+        rows.append(row(id=f"wt_{m}", kind="weight", name=f"{m}개월 가중치 계수", value=m,
+                        value2=round(lf, 5), value3=round(ls, 5), note="value2는 취약도, value3은 경고 점수에 곱하는 계수"))
     changes = []
     dates = [h["date"].isoformat() for h in hist]
     for code, tier, name, _ in LIGHTS:
